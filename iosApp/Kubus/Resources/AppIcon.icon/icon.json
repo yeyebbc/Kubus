@@ -1,0 +1,49 @@
+{
+  "fill": {
+    "solid": "srgb:0.00000,0.27843,1.00000,1.00000"
+  },
+  "color-space-for-untagged-svg-colors": "srgb",
+  "groups": [
+    {
+      "name": "Back",
+      "layers": [
+        {
+          "name": "Back",
+          "image-name": "Back.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.24
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.18
+      }
+    },
+    {
+      "name": "Front",
+      "layers": [
+        {
+          "name": "Front",
+          "image-name": "Front.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.32
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.12
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
