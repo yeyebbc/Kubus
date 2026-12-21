@@ -158,3 +158,10 @@
 "Code Block" = "Code Block";
 "Insert" = "Insert";
 "Hide Keyboard" = "Hide Keyboard";
+
+/* Memo metadata */
+"Expand location" = "Expand location";
+"Collapse location" = "Collapse location";
+"Show on Map" = "Show on Map";
+"Visibility" = "Visibility";
+"Members Only" = "Members Only";

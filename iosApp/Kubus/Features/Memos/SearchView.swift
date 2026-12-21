@@ -120,36 +120,6 @@ private enum SearchSuggestion: CaseIterable {
     }
 }
 
-private enum SearchMemoResult: Identifiable {
-    case own(MemoEntity)
-    case space(SpaceMemoEntity, spaceTitle: String)
-
-    var id: String {
-        switch self {
-        case .own(let memo):
-            return "own:\(memo.identifier)"
-        case .space(let entity, _):
-            return "space:\(entity.remoteId)"
-        }
-    }
-
-    var item: SpaceFeedItem {
-        switch self {
-        case .own(let memo): .own(memo)
-        case .space(let entity, _): .other(entity)
-        }
-    }
-
-    var epochMillis: Int64 {
-        switch self {
-        case .own(let memo):
-            return memo.date.toEpochMilliseconds()
-        case .space(let entity, _):
-            return entity.date.toEpochMilliseconds()
-        }
-    }
-}
-
 struct SearchView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -169,16 +139,12 @@ struct SearchView: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var spaceTitleByName: [String: String] {
-        Dictionary(uniqueKeysWithValues: store.spaces.map { ($0.name, $0.title) })
-    }
-
-    private var memoResults: [SearchMemoResult] {
+    private var memoResults: [SpaceFeedItem] {
         if suggestion == .archived {
             let archived = store.archivedMemos.filter {
                 trimmedQuery.isEmpty || $0.content.localizedCaseInsensitiveContains(trimmedQuery)
             }
-            return archived.map(SearchMemoResult.own).sorted { $0.epochMillis > $1.epochMillis }
+            return archived.map(SpaceFeedItem.own).sorted { $0.epochMillis > $1.epochMillis }
         }
         let ownHits = store.facade.searchMemos(
             active: store.memos,
@@ -198,17 +164,13 @@ struct SearchView: View {
             }
         }
 
-        let titles = spaceTitleByName
-        let combined = ownHits.map { SearchMemoResult.own($0) }
-            + spaceHits.map { entity in
-                SearchMemoResult.space(entity, spaceTitle: titles[entity.space] ?? String(localized: "Space"))
-            }
+        let combined = ownHits.map(SpaceFeedItem.own) + spaceHits.map(SpaceFeedItem.other)
         return combined.filter { result in
             switch (suggestion, result) {
             case (.text, .own(let memo)): memo.resources.isEmpty && !memo.content.isEmpty
-            case (.text, .space(let memo, _)): memo.parsedResources.isEmpty && !memo.content.isEmpty
+            case (.text, .other(let memo)): memo.parsedResources.isEmpty && !memo.content.isEmpty
             case (.places, .own(let memo)): memo.location != nil
-            case (.places, .space(let memo, _)): memo.location != nil
+            case (.places, .other(let memo)): memo.location != nil
             default: true
             }
         }.sorted { $0.epochMillis > $1.epochMillis }
@@ -413,86 +375,17 @@ struct SearchView: View {
             .padding(.bottom, 6)
     }
 
-    private func memoResultsSection(_ memoResults: [SearchMemoResult]) -> some View {
+    private func memoResultsSection(_ memoResults: [SpaceFeedItem]) -> some View {
         LazyVStack(spacing: KubusSpacing.lg) {
-            ForEach(memoResults) { result in
-                let item = result.item
-                Group {
-                    switch result {
-                    case .own(let memo): ownSearchCard(memo)
-                    case .space(let entity, let title): spaceSearchCard(entity, spaceTitle: title)
-                    }
+            ForEach(memoResults) { item in
+                MemoCard(item: item) {
+                    MemoPreviewContent(store: store, item: item)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { openedMemo = item }
                 .accessibilityAction(named: Text("Open Memo")) { openedMemo = item }
             }
         }
-    }
-
-    private func ownSearchCard(_ memo: MemoEntity) -> some View {
-        VStack(alignment: .leading, spacing: KubusSpacing.xs) {
-            HStack(spacing: KubusSpacing.sm) {
-                if memo.pinned { MemoPinnedBadge() }
-                Text(formatTimestamp(memo.date.toEpochMilliseconds()))
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-
-                if let space = memo.space, !space.isEmpty, let title = spaceTitleByName[space] {
-                    KubusStatusBadge(
-                        text: title,
-                        background: KubusColors.primary(for: colorScheme),
-                        foreground: KubusColors.onPrimary(for: colorScheme)
-                    )
-                }
-
-                if memo.archived {
-                    KubusStatusBadge(
-                        text: String(localized: "ARCHIVED"),
-                        background: KubusColors.cardSurfaceElevated(for: colorScheme),
-                        foreground: KubusColors.secondaryInk(for: colorScheme)
-                    )
-                }
-
-                Spacer()
-            }
-
-            SavedMemoMarkdown(store: store, item: .own(memo), preview: true)
-                .font(.subheadline)
-        }
-        .padding(KubusSpacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KubusColors.cardSurface(for: colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
-    }
-
-    private func spaceSearchCard(_ entity: SpaceMemoEntity, spaceTitle: String) -> some View {
-        VStack(alignment: .leading, spacing: KubusSpacing.xs) {
-            HStack(spacing: KubusSpacing.sm) {
-                if entity.pinned { MemoPinnedBadge() }
-                if let author = entity.creatorName, !author.isEmpty {
-                    Text(author)
-                        .font(.system(.caption, design: .monospaced, weight: .bold))
-                        .foregroundStyle(KubusColors.primary(for: colorScheme))
-                }
-                Text(formatTimestamp(entity.date.toEpochMilliseconds()))
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-                KubusStatusBadge(
-                    text: spaceTitle,
-                    background: KubusColors.cardSurfaceElevated(for: colorScheme),
-                    foreground: KubusColors.secondaryInk(for: colorScheme)
-                )
-                Spacer()
-            }
-
-            SavedMemoMarkdown(store: store, item: .other(entity), preview: true)
-                .font(.subheadline)
-        }
-        .padding(KubusSpacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KubusColors.cardSurface(for: colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
     }
 
     private func attachmentResultsSection(_ attachmentResults: [KubusAttachmentItem]) -> some View {

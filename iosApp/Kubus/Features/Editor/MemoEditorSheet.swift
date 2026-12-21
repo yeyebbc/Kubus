@@ -28,7 +28,7 @@ struct MemoEditorSheet: View {
     @State private var attachedFilenames: [String] = []
 
     private var availableVisibilities: [MemoVisibility] {
-        if selectedSpace != nil {
+        if selectedSpace != nil || editingMemo?.spaceName.isEmpty == false {
             return [.space, .private_, .protected_, .public_]
         }
         return [.private_, .protected_, .public_]
@@ -45,41 +45,20 @@ struct MemoEditorSheet: View {
     private var editor: some View {
         NavigationStack {
             VStack(spacing: KubusSpacing.md) {
-                // Destination & mode bar
                 HStack(spacing: KubusSpacing.sm) {
-                    if store.isRemoteAccount && !store.spaces.isEmpty {
-                        Menu {
-                            Button("Personal") {
-                                selectedSpace = nil
-                                if visibility == .space { visibility = .private_ }
-                            }
-                            ForEach(store.spaces, id: \.name) { space in
-                                Button(space.title) {
-                                    selectedSpace = space
-                                    visibility = .space
-                                }
-                            }
-                        } label: {
-                            Label(selectedSpace?.title ?? "Personal", systemImage: selectedSpace == nil ? "person" : "person.2")
-                                .font(.system(.caption, design: .monospaced, weight: .bold))
-                                .foregroundStyle(KubusColors.onGlassTintPrimary(for: colorScheme))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                        }
-                        .glassEffect(.regular.tint(KubusColors.glassTintPrimary(for: colorScheme)).interactive(), in: .capsule)
-                        .disabled(!destinationReady || sharedMemo != nil)
-                    }
-
                     Menu {
-                        ForEach(availableVisibilities, id: \.name) { vis in
-                            Button(vis.name) { visibility = vis }
+                        Picker("Visibility", selection: $visibility) {
+                            ForEach(availableVisibilities, id: \.name) { vis in
+                                Text(vis == .space ? String(localized: "Members Only") : vis.name).tag(vis)
+                            }
                         }
                     } label: {
-                        Label(visibility.name, systemImage: "lock.open")
+                        Label(visibility == .space ? String(localized: "Visibility") : visibility.name,
+                              systemImage: visibility == .private_ ? "lock" : "eye")
                             .font(.system(.caption, design: .monospaced, weight: .semibold))
                             .foregroundStyle(KubusColors.ink(for: colorScheme))
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
+                            .frame(minHeight: 44)
                     }
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .disabled(!destinationReady)
@@ -193,7 +172,6 @@ struct MemoEditorSheet: View {
     private func initializeEditor() async {
         if let editing = editingMemo {
             content = editing.content
-            selectedSpace = store.spaces.first { $0.name == editing.spaceName }
             switch editing {
             case .own(let memo):
                 visibility = memo.visibility
@@ -210,22 +188,16 @@ struct MemoEditorSheet: View {
         let machine = MemoDestinationStateMachine(accountDefaultVisibility: defaultVis)
         stateMachine = machine
 
-        let accountKey = store.currentAccountKey
-        let remembered: MemoSpace?
+        // The open feed determines the destination, even if the last post was elsewhere.
+        let destination = store.isRemoteAccount ? store.selectedSpace : nil
         let available: [MemoSpace]?
-        if store.isRemoteAccount {
-            remembered = try? await store.facade.rememberedSpace(accountKey: accountKey)
-            if remembered != nil {
-                available = try? await store.facade.spacesForEditor(accountKey: accountKey)
-            } else {
-                available = store.spaces
-            }
+        if destination != nil {
+            available = try? await store.facade.spacesForEditor(accountKey: store.currentAccountKey)
         } else {
-            remembered = nil
             available = nil
         }
 
-        let queued = machine.resolve(rememberedSpace: remembered, availableSpaces: available)
+        let queued = machine.resolve(rememberedSpace: destination, availableSpaces: available)
         if let ready = machine.state as? MemoDestinationStateReady {
             selectedSpace = ready.space
             visibility = ready.visibility
@@ -280,7 +252,7 @@ struct MemoEditorSheet: View {
                     content: content,
                     visibility: visibility,
                     pinned: nil,
-                    spaceName: selectedSpace?.name,
+                    spaceName: nil,
                     locationChanged: false,
                     location: nil
                 )

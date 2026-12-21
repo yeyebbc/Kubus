@@ -135,10 +135,11 @@ struct InsightsView: View {
                 calendarGrid(stats)
                 if let day = selectedDay {
                     ForEach(stats.days[day] ?? []) { memo in
-                        VStack(alignment: .leading) {
-                            Text(day, style: .date).font(.caption).foregroundStyle(.secondary)
-                            SavedMemoMarkdown(store: store, item: .own(memo), preview: true)
+                        MemoCard(item: .own(memo)) {
+                            MemoPreviewContent(store: store, item: .own(memo))
                         }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                         .contentShape(Rectangle())
                         .onTapGesture { openedMemo = .own(memo) }
                         .accessibilityAction(named: Text("Open Memo")) { openedMemo = .own(memo) }

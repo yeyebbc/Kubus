@@ -10,8 +10,12 @@ struct LocatedMemo: Identifiable {
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude)
     }
-    var name: String {
-        location.placeholder.isEmpty ? formatTimestamp(entry.epochMillis) : location.placeholder
+    var address: String {
+        let title = location.placeholder.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? "\(location.latitude), \(location.longitude)" : title
+    }
+    var region: MKCoordinateRegion {
+        MKCoordinateRegion(center: coordinate, latitudinalMeters: 1800, longitudinalMeters: 1800)
     }
     var photo: KubusAttachmentItem? {
         entry.attachments.first(where: \.isImage)
@@ -37,7 +41,7 @@ struct PlacesPreview: View {
     var body: some View {
         Map(interactionModes: []) {
             ForEach(places) { place in
-                Marker(place.name, coordinate: place.coordinate).tint(KubusColors.electricCobalt)
+                Marker(place.address, coordinate: place.coordinate).tint(KubusColors.electricCobalt)
             }
         }
         .mapControlVisibility(.hidden)
@@ -59,13 +63,30 @@ struct PlacesPreview: View {
 
 struct PlacesView: View {
     let store: KubusAppStore
-    @State private var camera: MapCameraPosition = .automatic
+    private let focus: LocatedMemo?
+    @State private var camera: MapCameraPosition
     @State private var satellite = false
     @State private var selected: String?
 
-    var body: some View {
-        let places = store.libraryItems.compactMap(LocatedMemo.init)
+    init(store: KubusAppStore, focus: LocatedMemo? = nil) {
+        self.store = store
+        self.focus = focus
+        _camera = State(initialValue: focus.map { MapCameraPosition.region($0.region) } ?? .automatic)
+        _selected = State(initialValue: focus?.id)
+    }
+
+    private var places: [LocatedMemo] {
+        var items = store.libraryItems.compactMap(LocatedMemo.init)
             .sorted { $0.entry.epochMillis > $1.entry.epochMillis }
+        // Archived notes are outside the active library.
+        if let focus, !items.contains(where: { $0.id == focus.id }) {
+            items.insert(focus, at: 0)
+        }
+        return items
+    }
+
+    var body: some View {
+        let places = self.places
         Group {
             if places.isEmpty {
                 ContentUnavailableView("No Locations", systemImage: "map",
@@ -73,7 +94,7 @@ struct PlacesView: View {
             } else {
                 Map(position: $camera, selection: $selected) {
                     ForEach(places) { place in
-                        Marker(place.name, coordinate: place.coordinate)
+                        Marker(place.address, coordinate: place.coordinate)
                             .tint(KubusColors.electricCobalt)
                             .tag(place.id)
                     }
@@ -103,8 +124,7 @@ struct PlacesView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Button {
                                 selected = place.id
-                                camera = .region(MKCoordinateRegion(center: place.coordinate,
-                                    latitudinalMeters: 1800, longitudinalMeters: 1800))
+                                camera = .region(place.region)
                             } label: {
                                 if let photo = place.photo {
                                     AttachmentThumbnail(item: photo, accessToken: store.activeAccessToken,
@@ -119,12 +139,12 @@ struct PlacesView: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(place.name)
+                            .accessibilityLabel(place.address)
                             NavigationLink {
                                 MemoDetailView(store: store, original: place.entry)
                             } label: {
                                 HStack {
-                                    Text(place.name).lineLimit(1)
+                                    Text(place.address).lineLimit(1)
                                     Spacer()
                                     Image(systemName: "chevron.right")
                                 }
@@ -145,7 +165,7 @@ struct PlacesView: View {
                 }
                 .padding(12)
             }
-            .onChange(of: selected) { _, id in
+            .onChange(of: selected, initial: true) { _, id in
                 if let id { proxy.scrollTo(id, anchor: .center) }
             }
         }

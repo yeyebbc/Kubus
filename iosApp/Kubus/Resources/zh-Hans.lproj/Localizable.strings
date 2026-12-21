@@ -158,3 +158,10 @@
 "Code Block" = "代码块";
 "Insert" = "插入";
 "Hide Keyboard" = "收起键盘";
+
+/* Memo metadata */
+"Expand location" = "展开位置";
+"Collapse location" = "收起位置";
+"Show on Map" = "在地图上查看";
+"Visibility" = "可见范围";
+"Members Only" = "仅成员可见";

@@ -59,21 +59,19 @@ struct MemoDetailView: View {
         let permissions = store.capabilities(for: item)
         return ScrollView {
             VStack(alignment: .leading, spacing: KubusSpacing.lg) {
-                VStack(alignment: .leading, spacing: KubusSpacing.md) {
-                    HStack(spacing: KubusSpacing.sm) {
-                        Text(formatTimestamp(memo.date.toEpochMilliseconds()))
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-
-                        if memo.pinned { MemoPinnedBadge() }
-
-                        Spacer()
-
-                        KubusStatusBadge(
-                            text: memo.visibility.name,
-                            background: KubusColors.cardSurfaceElevated(for: colorScheme),
-                            foreground: KubusColors.secondaryInk(for: colorScheme)
-                        )
+                MemoCard(item: item) {
+                    if item.pinned || memo.visibility != .space {
+                        HStack(spacing: KubusSpacing.sm) {
+                            if item.pinned { MemoPinnedBadge() }
+                            Spacer()
+                            if memo.visibility != .space {
+                                KubusStatusBadge(
+                                    text: memo.visibility.name,
+                                    background: KubusColors.cardSurfaceElevated(for: colorScheme),
+                                    foreground: KubusColors.secondaryInk(for: colorScheme)
+                                )
+                            }
+                        }
                     }
 
                     if case .other(let entity) = item, let author = entity.creatorName, !author.isEmpty {
@@ -93,19 +91,20 @@ struct MemoDetailView: View {
                         )
                     }
 
-                    if let loc = memo.location {
-                        HStack(spacing: 6) {
-                            Image(systemName: "mappin.and.ellipse")
-                            Text(loc.placeholder.isEmpty ? "\(loc.latitude), \(loc.longitude)" : loc.placeholder)
+                    if let place = LocatedMemo(item) {
+                        NavigationLink {
+                            PlacesView(store: store, focus: place)
+                        } label: {
+                            Label(place.address, systemImage: "mappin.and.ellipse")
+                                .font(.footnote)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
+                        .accessibilityHint("Show on Map")
                     }
                 }
-                .padding(KubusSpacing.lg)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(KubusColors.cardSurface(for: colorScheme))
-                .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
 
                 if permissions?.canReply == true, let remoteId = memo.remoteId {
                     VStack(alignment: .leading, spacing: KubusSpacing.md) {

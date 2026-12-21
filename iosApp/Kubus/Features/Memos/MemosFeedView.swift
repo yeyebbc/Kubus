@@ -53,23 +53,24 @@ struct MemosFeedView: View {
         let feed = items
         ScrollView {
             LazyVStack(alignment: .leading, spacing: KubusSpacing.lg) {
-                HStack {
-                    Text("\(feed.count) Memos").foregroundStyle(.secondary)
-                    if let tag = store.effectiveSelectedTag {
-                        Button { store.selectedTag = nil } label: {
-                            Label("#\(tag)", systemImage: "xmark.circle.fill")
+                if store.effectiveSelectedTag != nil || store.syncStatus.unsyncedCount > 0 {
+                    HStack {
+                        if let tag = store.effectiveSelectedTag {
+                            Button { store.selectedTag = nil } label: {
+                                Label("#\(tag)", systemImage: "xmark.circle.fill")
+                            }
+                        }
+                        Spacer()
+                        if store.syncStatus.unsyncedCount > 0 {
+                            KubusStatusBadge(
+                                text: String(localized: "\(Int(store.syncStatus.unsyncedCount)) PENDING"),
+                                background: KubusColors.neonLime,
+                                foreground: KubusColors.onNeonLime
+                            )
                         }
                     }
-                    Spacer()
-                    if store.syncStatus.unsyncedCount > 0 {
-                        KubusStatusBadge(
-                            text: String(localized: "\(Int(store.syncStatus.unsyncedCount)) PENDING"),
-                            background: KubusColors.neonLime,
-                            foreground: KubusColors.onNeonLime
-                        )
-                    }
+                    .font(.subheadline)
                 }
-                .font(.subheadline)
                 if let message = store.errorBanner { errorCard(message) }
                 if feed.isEmpty {
                     ContentUnavailableView("No Notes Yet", systemImage: "note.text",
@@ -98,7 +99,7 @@ struct MemosFeedView: View {
         }
         .background(KubusColors.canvas(for: colorScheme))
         .refreshable { await store.sync() }
-        .navigationTitle(store.selectedSpace?.title ?? String(localized: "Personal"))
+        .navigationTitle(feed.count == 1 ? Text("1 Memo") : Text("\(feed.count) Memos"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -194,27 +195,62 @@ struct MemosFeedView: View {
             .contextMenu { MemoMenuItems(store: store, item: item, state: $menu) }
     }
 
-    private func card(_ item: SpaceFeedItem) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            switch item {
-            case .own(let memo):
-                PersonalMemoCard(memo: memo, store: store,
-                    accessToken: store.activeAccessToken, activeHost: store.activeHost)
-            case .other(let entity):
-                SpaceMemoCard(entity: entity, store: store,
-                    accessToken: store.activeAccessToken, activeHost: store.activeHost,
-                    onResolveConflict: entity.hasConflict && store.capabilities(for: item)?.canEdit == true ? { menu.editing = item } : nil)
-            }
-            Divider()
-            Text(formatTimestamp(item.epochMillis))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.leading, KubusSpacing.lg)
-                .padding(.trailing, 48)
-                .frame(minHeight: 44)
+    private func showsHeader(_ item: SpaceFeedItem) -> Bool {
+        switch item {
+        case .own(let memo): memo.pinned || memo.needsSync || memo.visibility != .space
+        case .other(let memo): memo.pinned || memo.needsSync || memo.hasConflict || memo.creatorName?.isEmpty == false
         }
-        .background(KubusColors.cardSurface(for: colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
+    }
+
+    private func card(_ item: SpaceFeedItem) -> some View {
+        MemoCard(item: item, hasMenu: true) {
+            if showsHeader(item) {
+                HStack(spacing: KubusSpacing.sm) {
+                    if item.pinned { MemoPinnedBadge() }
+                    switch item {
+                    case .own(let memo):
+                        if memo.needsSync {
+                            KubusStatusBadge(text: String(localized: "LOCAL"),
+                                background: KubusColors.neonLime, foreground: KubusColors.onNeonLime)
+                        }
+                        Spacer()
+                        if memo.visibility != .space {
+                            Text(memo.visibility.name)
+                                .font(.system(.caption2, design: .monospaced))
+                                .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
+                        }
+                    case .other(let entity):
+                        if let author = entity.creatorName, !author.isEmpty {
+                            Text(author)
+                                .font(.system(.caption, design: .monospaced, weight: .bold))
+                                .foregroundStyle(KubusColors.primary(for: colorScheme))
+                        }
+                        Spacer()
+                        if entity.hasConflict && store.capabilities(for: item)?.canEdit == true {
+                            Button("Resolve") { menu.editing = item }
+                                .font(.system(.caption2, design: .monospaced, weight: .bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(KubusColors.error(for: colorScheme))
+                                .foregroundStyle(KubusColors.onError(for: colorScheme))
+                                .clipShape(Capsule())
+                        } else if entity.needsSync {
+                            KubusStatusBadge(text: String(localized: "PENDING"),
+                                background: KubusColors.neonLime, foreground: KubusColors.onNeonLime)
+                        }
+                    }
+                }
+            }
+
+            SavedMemoMarkdown(store: store, item: item, preview: true)
+            let attachments = item.attachments
+            if !attachments.isEmpty {
+                MemoAttachmentsView(items: attachments, accessToken: store.activeAccessToken, activeHost: store.activeHost)
+            }
+            if let place = LocatedMemo(item) {
+                MemoLocationPreview(place: place)
+            }
+        }
     }
 
     private func errorCard(_ message: String) -> some View {
@@ -235,109 +271,6 @@ struct MemosFeedView: View {
         .padding(KubusSpacing.md)
         .background(KubusColors.cardSurface(for: colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
-    }
-}
-
-private struct PersonalMemoCard: View {
-    @Environment(\.colorScheme) private var colorScheme
-    let memo: MemoEntity
-    let store: KubusAppStore
-    let accessToken: String?
-    let activeHost: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: KubusSpacing.sm) {
-            HStack(spacing: KubusSpacing.sm) {
-
-                if memo.pinned { MemoPinnedBadge() }
-
-                if memo.needsSync {
-                    KubusStatusBadge(
-                        text: String(localized: "LOCAL"),
-                        background: KubusColors.neonLime,
-                        foreground: KubusColors.onNeonLime
-                    )
-                }
-
-                Spacer()
-
-                Text(memo.visibility.name)
-                    .font(.system(.caption2, design: .monospaced))
-                    .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-            }
-
-            SavedMemoMarkdown(store: store, item: .own(memo), preview: true)
-
-            let attachments = memo.resources.map(KubusAttachmentItem.init)
-            if !attachments.isEmpty {
-                MemoAttachmentsView(
-                    items: attachments,
-                    accessToken: accessToken,
-                    activeHost: activeHost
-                )
-            }
-
-            if let loc = memo.location {
-                HStack(spacing: 4) {
-                    Image(systemName: "mappin.and.ellipse")
-                    Text(loc.placeholder.isEmpty ? "\(loc.latitude), \(loc.longitude)" : loc.placeholder)
-                }
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-            }
-        }
-        .padding(KubusSpacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-
-    }
-}
-
-private struct SpaceMemoCard: View {
-    @Environment(\.colorScheme) private var colorScheme
-    let entity: SpaceMemoEntity
-    let store: KubusAppStore
-    let accessToken: String?
-    let activeHost: String?
-    let onResolveConflict: (() -> Void)?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: KubusSpacing.sm) {
-            HStack(spacing: KubusSpacing.sm) {
-                if entity.pinned { MemoPinnedBadge() }
-                if let author = entity.creatorName, !author.isEmpty {
-                    Text(author)
-                        .font(.system(.caption, design: .monospaced, weight: .bold))
-                        .foregroundStyle(KubusColors.primary(for: colorScheme))
-                }
-                Spacer()
-                if entity.hasConflict, let onResolveConflict {
-                    Button("Resolve", action: onResolveConflict)
-                        .font(.system(.caption2, design: .monospaced, weight: .bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(KubusColors.error(for: colorScheme))
-                        .foregroundStyle(KubusColors.onError(for: colorScheme))
-                        .clipShape(Capsule())
-                } else if entity.needsSync {
-                    KubusStatusBadge(text: String(localized: "PENDING"),
-                        background: KubusColors.neonLime, foreground: KubusColors.onNeonLime)
-                }
-            }
-
-            SavedMemoMarkdown(store: store, item: .other(entity), preview: true)
-
-            let attachments = entity.parsedResources.map(KubusAttachmentItem.init)
-            if !attachments.isEmpty {
-                MemoAttachmentsView(
-                    items: attachments,
-                    accessToken: accessToken,
-                    activeHost: activeHost
-                )
-            }
-        }
-        .padding(KubusSpacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-
     }
 }
 
