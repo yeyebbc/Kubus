@@ -33,8 +33,8 @@ android {
         applicationId = "io.github.slopcommunistcooperative.meowmos"
         minSdk = 35
         targetSdk = 37
-        versionCode = 61
-        versionName = "2.5.0"
+        versionCode = 62
+        versionName = "2.5.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
