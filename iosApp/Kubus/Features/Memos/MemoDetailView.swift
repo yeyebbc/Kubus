@@ -80,7 +80,7 @@ struct MemoDetailView: View {
                         Text(author).font(.subheadline.bold())
                     }
                     if !memo.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        MemoMarkdown(content: memo.content, host: store.activeHost)
+                        SavedMemoMarkdown(store: store, item: item)
                     }
 
                     let attachments = item.attachments

@@ -133,6 +133,13 @@ private enum SearchMemoResult: Identifiable {
         }
     }
 
+    var item: SpaceFeedItem {
+        switch self {
+        case .own(let memo): .own(memo)
+        case .space(let entity, _): .other(entity)
+        }
+    }
+
     var epochMillis: Int64 {
         switch self {
         case .own(let memo):
@@ -152,6 +159,7 @@ struct SearchView: View {
     @State private var focusRequest = 0
     @State private var suggestion: SearchSuggestion?
     @State private var query: String = ""
+    @State private var openedMemo: SpaceFeedItem?
     @State private var selectedAttachment: KubusAttachmentItem? = nil
 
     private var fade: Animation? { reduceMotion ? nil : KubusMotion.supportControl }
@@ -260,6 +268,9 @@ struct SearchView: View {
         .task {
             await store.loadArchivedMemos()
             await store.loadResources()
+        }
+        .navigationDestination(item: $openedMemo) { item in
+            MemoDetailView(store: store, original: item).toolbar(.visible, for: .navigationBar)
         }
         .fullScreenCover(item: $selectedAttachment) { item in
             AttachmentLightboxView(
@@ -405,24 +416,16 @@ struct SearchView: View {
     private func memoResultsSection(_ memoResults: [SearchMemoResult]) -> some View {
         LazyVStack(spacing: KubusSpacing.lg) {
             ForEach(memoResults) { result in
-                switch result {
-                case .own(let memo):
-                    NavigationLink {
-                        MemoDetailView(store: store, original: .own(memo))
-                            .toolbar(.visible, for: .navigationBar)
-                    } label: {
-                        ownSearchCard(memo)
+                let item = result.item
+                Group {
+                    switch result {
+                    case .own(let memo): ownSearchCard(memo)
+                    case .space(let entity, let title): spaceSearchCard(entity, spaceTitle: title)
                     }
-                    .buttonStyle(.plain)
-                case .space(let entity, let spaceTitle):
-                    NavigationLink {
-                        MemoDetailView(store: store, original: .other(entity))
-                            .toolbar(.visible, for: .navigationBar)
-                    } label: {
-                        spaceSearchCard(entity, spaceTitle: spaceTitle)
-                    }
-                    .buttonStyle(.plain)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { openedMemo = item }
+                .accessibilityAction(named: Text("Open Memo")) { openedMemo = item }
             }
         }
     }
@@ -454,11 +457,8 @@ struct SearchView: View {
                 Spacer()
             }
 
-            Text(markdownAttributed(store.facade.previewContent(markdown: memo.content).text))
+            SavedMemoMarkdown(store: store, item: .own(memo), preview: true)
                 .font(.subheadline)
-                .foregroundStyle(KubusColors.ink(for: colorScheme))
-                .lineLimit(4)
-                .multilineTextAlignment(.leading)
         }
         .padding(KubusSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -486,11 +486,8 @@ struct SearchView: View {
                 Spacer()
             }
 
-            Text(markdownAttributed(store.facade.previewContent(markdown: entity.content).text))
+            SavedMemoMarkdown(store: store, item: .other(entity), preview: true)
                 .font(.subheadline)
-                .foregroundStyle(KubusColors.ink(for: colorScheme))
-                .lineLimit(4)
-                .multilineTextAlignment(.leading)
         }
         .padding(KubusSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)

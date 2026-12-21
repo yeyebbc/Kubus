@@ -33,6 +33,7 @@ import io.github.slopcommunistcooperative.meowmos.data.repository.ThreeWayMergeR
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoSpaceCache
 import io.github.slopcommunistcooperative.meowmos.ext.updateUserSettings
+import io.github.slopcommunistcooperative.meowmos.util.MarkdownChecklist
 import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
@@ -305,6 +306,26 @@ class IosAppFacade(
     fun memoCapabilities(memo: MemoEntity, account: Account?): MemoCapabilities? {
         if (account == null || memo.isDeleted || memo.accountKey != account.accountKey()) return null
         return MemoPermissions.forMemo(memo, account.toUser(), account)
+    }
+
+    @Throws(Exception::class)
+    suspend fun toggleMemoTask(original: MemoEntity, offset: Int): IosSimpleResult {
+        val repo = graph.memoService.getRepository()
+        val current = repo.getMemo(original.identifier) ?: return IosSimpleResult(false, strings.memoNotFound)
+        val account = graph.accountService.currentAccount.first()
+        if (current.accountKey != original.accountKey || current.content != original.content ||
+            memoCapabilities(current, account)?.canToggleCheckboxes != true
+        ) return IosSimpleResult(false)
+        val content = MarkdownChecklist.toggle(current.content, offset) ?: return IosSimpleResult(false)
+        return repo.updateMemo(identifier = current.identifier, content = content).simpleResult()
+    }
+
+    @Throws(Exception::class)
+    suspend fun toggleSpaceTask(original: SpaceMemoEntity, offset: Int): IosSimpleResult {
+        val account = graph.accountService.currentAccount.first()
+        if (!spaceMemoCapabilities(original, account).canToggleCheckboxes) return IosSimpleResult(false)
+        val content = MarkdownChecklist.toggle(original.content, offset) ?: return IosSimpleResult(false)
+        return saveSpaceMemoEdit(original, content, original.visibility)
     }
 
     @Throws(Exception::class)

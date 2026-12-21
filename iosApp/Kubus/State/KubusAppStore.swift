@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import KubusShared
 
-enum SpaceFeedItem: Identifiable {
+enum SpaceFeedItem: Identifiable, Hashable {
     case own(MemoEntity)
     case other(SpaceMemoEntity)
 

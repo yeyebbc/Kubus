@@ -131,3 +131,30 @@
 "Memos with a location will appear here." = "Memos with a location will appear here.";
 "Show All" = "Show All";
 "Map Style" = "Map Style";
+
+/* Markdown */
+"Open Memo" = "Open Memo";
+"Completed" = "Completed";
+"Not Completed" = "Not Completed";
+"Unable to update task" = "Unable to update task";
+"Refresh the memo and try again." = "Refresh the memo and try again.";
+"Heading 1" = "Heading 1";
+"Heading 2" = "Heading 2";
+"Heading 3" = "Heading 3";
+"Bold" = "Bold";
+"Italic" = "Italic";
+"Strikethrough" = "Strikethrough";
+"Inline Code" = "Inline Code";
+"Formatting" = "Formatting";
+"Checklist" = "Checklist";
+"Bulleted List" = "Bulleted List";
+"Numbered List" = "Numbered List";
+"Quote" = "Quote";
+"Indent" = "Indent";
+"Outdent" = "Outdent";
+"Lists and Indentation" = "Lists and Indentation";
+"Link" = "Link";
+"Table" = "Table";
+"Code Block" = "Code Block";
+"Insert" = "Insert";
+"Hide Keyboard" = "Hide Keyboard";

@@ -33,6 +33,7 @@ struct MemosFeedView: View {
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
     @State private var menu = MemoMenuState()
+    @State private var openedMemo: SpaceFeedItem?
     @State private var composing = false
     @State private var order: Order = .pinned
     @State private var selecting = false
@@ -145,6 +146,7 @@ struct MemosFeedView: View {
                 }
             }
         }
+        .navigationDestination(item: $openedMemo) { MemoDetailView(store: store, original: $0) }
         .sheet(isPresented: $composing) { MemoEditorSheet(store: store, editingMemo: nil) }
         .memoPresentations(store: store, state: $menu)
     }
@@ -178,32 +180,28 @@ struct MemosFeedView: View {
 
     @ViewBuilder
     private func row(_ item: SpaceFeedItem) -> some View {
-        Group {
-            if item.hasConflict && store.capabilities(for: item)?.canEdit == true {
-                card(item)
-            } else {
-                NavigationLink { MemoDetailView(store: store, original: item) } label: { card(item) }
-                    .buttonStyle(.plain)
+        card(item)
+            .contentShape(Rectangle())
+            .onTapGesture { openedMemo = item }
+            .accessibilityAction(named: Text("Open Memo")) { openedMemo = item }
+            .overlay(alignment: .bottomTrailing) {
+                Menu { MemoMenuItems(store: store, item: item, state: $menu) } label: {
+                    Image(systemName: "ellipsis").frame(width: 48, height: 44)
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("More")
             }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            Menu { MemoMenuItems(store: store, item: item, state: $menu) } label: {
-                Image(systemName: "ellipsis").frame(width: 48, height: 44)
-            }
-            .foregroundStyle(.secondary)
-            .accessibilityLabel("More")
-        }
-        .contextMenu { MemoMenuItems(store: store, item: item, state: $menu) }
+            .contextMenu { MemoMenuItems(store: store, item: item, state: $menu) }
     }
 
     private func card(_ item: SpaceFeedItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             switch item {
             case .own(let memo):
-                PersonalMemoCard(memo: memo, preview: store.facade.previewContent(markdown: memo.content),
+                PersonalMemoCard(memo: memo, store: store,
                     accessToken: store.activeAccessToken, activeHost: store.activeHost)
             case .other(let entity):
-                SpaceMemoCard(entity: entity, preview: store.facade.previewContent(markdown: entity.content),
+                SpaceMemoCard(entity: entity, store: store,
                     accessToken: store.activeAccessToken, activeHost: store.activeHost,
                     onResolveConflict: entity.hasConflict && store.capabilities(for: item)?.canEdit == true ? { menu.editing = item } : nil)
             }
@@ -243,7 +241,7 @@ struct MemosFeedView: View {
 private struct PersonalMemoCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let memo: MemoEntity
-    let preview: IosMemoPreview
+    let store: KubusAppStore
     let accessToken: String?
     let activeHost: String?
 
@@ -268,12 +266,7 @@ private struct PersonalMemoCard: View {
                     .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
             }
 
-            if !preview.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(markdownAttributed(preview.text))
-                    .font(.body)
-                    .foregroundStyle(KubusColors.ink(for: colorScheme))
-                    .multilineTextAlignment(.leading)
-            }
+            SavedMemoMarkdown(store: store, item: .own(memo), preview: true)
 
             let attachments = memo.resources.map(KubusAttachmentItem.init)
             if !attachments.isEmpty {
@@ -302,7 +295,7 @@ private struct PersonalMemoCard: View {
 private struct SpaceMemoCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let entity: SpaceMemoEntity
-    let preview: IosMemoPreview
+    let store: KubusAppStore
     let accessToken: String?
     let activeHost: String?
     let onResolveConflict: (() -> Void)?
@@ -331,12 +324,7 @@ private struct SpaceMemoCard: View {
                 }
             }
 
-            if !preview.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(markdownAttributed(preview.text))
-                    .font(.body)
-                    .foregroundStyle(KubusColors.ink(for: colorScheme))
-                    .multilineTextAlignment(.leading)
-            }
+            SavedMemoMarkdown(store: store, item: .other(entity), preview: true)
 
             let attachments = entity.parsedResources.map(KubusAttachmentItem.init)
             if !attachments.isEmpty {
@@ -359,13 +347,6 @@ extension MemoEntity: @retroactive Identifiable {
 
 extension SpaceMemoEntity: @retroactive Identifiable {
     public var id: String { remoteId }
-}
-
-func markdownAttributed(_ source: String) -> AttributedString {
-    (try? AttributedString(
-        markdown: source,
-        options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-    )) ?? AttributedString(source)
 }
 
 func formatTimestamp(_ epochMillis: Int64) -> String {

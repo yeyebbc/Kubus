@@ -14,6 +14,7 @@ struct MemoEditorSheet: View {
         return nil
     }
 
+    @State private var markdownEditor = MarkdownEditor()
     @State private var content: String = ""
     @State private var selectedSpace: MemoSpace? = nil
     @State private var visibility: MemoVisibility = .private_
@@ -109,7 +110,12 @@ struct MemoEditorSheet: View {
                     ScrollView {
                         MemoMarkdown(
                             content: content.isEmpty ? "_Nothing to preview_" : content,
-                            host: store.activeHost
+                            host: store.activeHost,
+                            onToggle: { offset in
+                                if let updated = MarkdownChecklist.shared.toggle(source: content, offset: offset) {
+                                    content = updated
+                                }
+                            }
                         )
                         .padding(KubusSpacing.lg)
                     }
@@ -117,10 +123,7 @@ struct MemoEditorSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
                     .padding(.horizontal, KubusSpacing.lg)
                 } else {
-                    TextEditor(text: $content)
-                        .font(.body)
-                        .foregroundStyle(KubusColors.ink(for: colorScheme))
-                        .scrollContentBackground(.hidden)
+                    MarkdownTextView(text: $content, editor: markdownEditor)
                         .padding(KubusSpacing.md)
                         .background(KubusColors.cardSurface(for: colorScheme))
                         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
@@ -149,15 +152,10 @@ struct MemoEditorSheet: View {
                         .padding(.horizontal, KubusSpacing.lg)
                 }
 
-                if sharedMemo == nil {
-                    PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                        Label("Attach Image", systemImage: "photo.badge.plus")
-                            .font(.system(.caption, design: .monospaced, weight: .semibold))
-                    }
-                    .buttonStyle(.glass)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, KubusSpacing.lg)
-                    .padding(.bottom, KubusSpacing.sm)
+                if !isPreviewMode {
+                    MarkdownToolbar(editor: markdownEditor, allowsPhotos: sharedMemo == nil, photo: $selectedPhotoItem)
+                        .padding(.horizontal, KubusSpacing.lg)
+                        .padding(.bottom, KubusSpacing.sm)
                 }
             }
             .padding(.top, KubusSpacing.md)

@@ -131,3 +131,30 @@
 "Memos with a location will appear here." = "带有位置信息的笔记会显示在这里。";
 "Show All" = "显示全部";
 "Map Style" = "地图样式";
+
+/* Markdown */
+"Open Memo" = "打开笔记";
+"Completed" = "已完成";
+"Not Completed" = "未完成";
+"Unable to update task" = "无法更新任务";
+"Refresh the memo and try again." = "请刷新笔记后重试。";
+"Heading 1" = "一级标题";
+"Heading 2" = "二级标题";
+"Heading 3" = "三级标题";
+"Bold" = "粗体";
+"Italic" = "斜体";
+"Strikethrough" = "删除线";
+"Inline Code" = "行内代码";
+"Formatting" = "格式";
+"Checklist" = "清单";
+"Bulleted List" = "项目符号列表";
+"Numbered List" = "编号列表";
+"Quote" = "引用";
+"Indent" = "增加缩进";
+"Outdent" = "减少缩进";
+"Lists and Indentation" = "列表与缩进";
+"Link" = "链接";
+"Table" = "表格";
+"Code Block" = "代码块";
+"Insert" = "插入";
+"Hide Keyboard" = "收起键盘";
