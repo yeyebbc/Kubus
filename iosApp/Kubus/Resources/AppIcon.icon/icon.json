@@ -38,7 +38,7 @@
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "srgb:0.32157,0.49412,1.00000,1.00000"
+                "solid" : "srgb:0.38824,0.57255,1.00000,1.00000"
               }
             },
             {
@@ -63,7 +63,15 @@
         }
       ],
       "lighting" : "individual",
-      "opacity" : 1,
+      "opacity-specializations" : [
+        {
+          "value" : 1
+        },
+        {
+          "appearance" : "dark",
+          "value" : 0.79
+        }
+      ],
       "position" : {
         "scale" : 1,
         "translation-in-points" : [
@@ -103,7 +111,7 @@
           "appearance" : "dark",
           "value" : {
             "enabled" : true,
-            "value" : 0.2
+            "value" : 0.14
           }
         },
         {
