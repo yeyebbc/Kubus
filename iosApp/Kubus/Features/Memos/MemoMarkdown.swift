@@ -35,9 +35,15 @@ struct MemoMarkdown: View {
 
     private func block(_ text: String) -> some View {
         let baseURL = host.flatMap { URL(string: $0)?.appendingPathComponent("") }
-        return StructuredText(markdown: text, baseURL: baseURL, syntaxExtensions: [.math])
-            .textual.textSelection(selectable ? .enabled : .disabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let markdown = StructuredText(markdown: text, baseURL: baseURL, syntaxExtensions: [.math])
+        return Group {
+            if selectable {
+                markdown.textual.textSelection(.enabled)
+            } else {
+                markdown.textual.textSelection(.disabled)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -69,11 +75,14 @@ struct SavedMemoMarkdown: View {
     @State private var saving = false
     @State private var failure: String?
 
+    private var toggleAction: ((Int32) -> Void)? {
+        guard store.capabilities(for: item)?.canToggleCheckboxes == true else { return nil }
+        return { offset in toggle(offset) }
+    }
+
     var body: some View {
         let source = preview ? store.facade.previewContent(markdown: item.content).text : item.content
-        let editable = store.capabilities(for: item)?.canToggleCheckboxes == true
-        MemoMarkdown(content: source, host: store.activeHost, selectable: !preview,
-                     onToggle: editable ? toggle : nil)
+        MemoMarkdown(content: source, host: store.activeHost, selectable: !preview, onToggle: toggleAction)
             .alert("Unable to update task", isPresented: Binding(
                 get: { failure != nil }, set: { if !$0 { failure = nil } }
             )) {} message: { Text(failure ?? "") }

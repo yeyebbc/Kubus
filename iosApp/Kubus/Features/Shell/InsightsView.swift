@@ -110,6 +110,7 @@ struct InsightsView: View {
     let store: KubusAppStore
     @State private var month = Date.now
     @State private var selectedDay: Date?
+    @State private var openedMemo: SpaceFeedItem?
     private let calendar = Calendar.current
 
     var body: some View {
@@ -134,18 +135,18 @@ struct InsightsView: View {
                 calendarGrid(stats)
                 if let day = selectedDay {
                     ForEach(stats.days[day] ?? []) { memo in
-                        NavigationLink {
-                            MemoDetailView(store: store, original: .own(memo))
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text(day, style: .date).font(.caption).foregroundStyle(.secondary)
-                                Text(memo.content).lineLimit(3)
-                            }
+                        VStack(alignment: .leading) {
+                            Text(day, style: .date).font(.caption).foregroundStyle(.secondary)
+                            SavedMemoMarkdown(store: store, item: .own(memo), preview: true)
                         }
+                        .contentShape(Rectangle())
+                        .onTapGesture { openedMemo = .own(memo) }
+                        .accessibilityAction(named: Text("Open Memo")) { openedMemo = .own(memo) }
                     }
                 }
             }
         }
+        .navigationDestination(item: $openedMemo) { MemoDetailView(store: store, original: $0) }
         .navigationTitle("Insights")
         .navigationBarTitleDisplayMode(.large)
     }

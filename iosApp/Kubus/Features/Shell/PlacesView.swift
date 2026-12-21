@@ -111,8 +111,11 @@ struct PlacesView: View {
                                         activeHost: store.activeHost, height: 96)
                                         .frame(width: 196, height: 96).clipped()
                                 } else {
-                                    Text(place.entry.content).lineLimit(4)
+                                    MemoMarkdown(content: store.facade.previewContent(markdown: place.entry.content).text,
+                                                 host: store.activeHost, selectable: false)
                                         .frame(width: 196, height: 96, alignment: .topLeading)
+                                        .clipped()
+                                        .allowsHitTesting(false)
                                 }
                             }
                             .buttonStyle(.plain)
