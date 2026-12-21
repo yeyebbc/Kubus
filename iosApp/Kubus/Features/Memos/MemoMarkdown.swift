@@ -40,7 +40,9 @@ struct MemoMarkdown: View {
             if selectable {
                 markdown.textual.textSelection(.enabled)
             } else {
+                // Let the card handle preview taps. Task markers remain separate hit targets.
                 markdown.textual.textSelection(.disabled)
+                    .allowsHitTesting(false)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
