@@ -11,6 +11,7 @@ struct MainShellView: View {
     var body: some View {
         NavigationStack(path: $path) {
             library
+                .navigationTitle("Kubus")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {

@@ -102,7 +102,7 @@ struct MemosFeedView: View {
         }
         .background(KubusColors.canvas(for: colorScheme))
         .refreshable { await store.sync() }
-        .navigationTitle(feed.count == 1 ? Text("1 Memo") : Text("\(feed.count) Memos"))
+        .navigationTitle(store.selectedSpace?.title ?? String(localized: "Personal"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
