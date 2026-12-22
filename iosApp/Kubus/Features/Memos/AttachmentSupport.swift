@@ -140,7 +140,7 @@ final class KubusAttachmentLoader {
     }
 
     /// A preview and its share file use the same original bytes, including HEIC and animated images.
-    func preview(for item: KubusAttachmentItem, session: AttachmentSession) async -> AttachmentPreview {
+    fileprivate func preview(for item: KubusAttachmentItem, session: AttachmentSession) async -> AttachmentPreview {
         guard let url = resolveURL(for: item, activeHost: session.host) else { return AttachmentPreview() }
         if url.isFileURL {
             let image = item.isImage ? await loadImage(for: item, session: session) : nil
