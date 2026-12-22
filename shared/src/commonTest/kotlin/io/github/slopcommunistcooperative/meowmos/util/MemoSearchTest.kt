@@ -2,6 +2,9 @@
 
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
+import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
@@ -24,4 +27,28 @@ class MemoSearchTest {
     }
     @Test fun enabled_matchesCaseInsensitive_excludesDeletedAndActive() =
         assertEquals(listOf("1"), archivedSearchResults(list, "BATTERY", true).map { it.identifier })
+
+    @Test fun searchMatchesAuthorAndKeepsLibraryPositionsAcrossFilters() = runTest {
+        val shared = SpaceMemoEntity(
+            accountKey = "a", remoteId = "s", space = "family", creatorName = "Yale", content = "other",
+            date = Instant.fromEpochMilliseconds(2), visibility = MemoVisibility.SPACE, pinned = false,
+            location = MemoLocation("Home", 1.0, 2.0),
+        )
+        val index = MemoSearchIndex(list, listOf(shared, shared.copy(remoteId = "gone", isDeleted = true)))
+        assertEquals(listOf(4, 0), index.matchingIndices(" yale ", false, false))
+        assertEquals(listOf(4), index.matchingIndices("", false, true))
+        assertEquals(listOf(4, 0, 1, 3), index.matchingIndices("", true, false))
+        assertEquals(listOf(0, 3), index.matchingIndices("battery", false, false))
+    }
+
+    @Test fun repeatedQueriesOnLargeLibraryPreserveNewestFirstOrder() = runTest {
+        val memos = List(10_000) { n ->
+            memo(n.toString(), "note $n", archived = false).copy(date = Instant.fromEpochMilliseconds(n.toLong()))
+        }
+        val index = MemoSearchIndex(memos, emptyList())
+        for (term in listOf("note 9", "note 99", "note 999", "note 9999")) {
+            val matches = index.matchingIndices(term, false, false)
+            assertEquals(memos.indices.reversed().filter { memos[it].content.contains(term) }, matches)
+        }
+    }
 }

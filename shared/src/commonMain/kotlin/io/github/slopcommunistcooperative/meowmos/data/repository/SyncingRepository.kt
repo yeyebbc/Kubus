@@ -1087,14 +1087,14 @@ class SyncingRepository(
         val current = getSpaceMemo(original.remoteId)
             ?: return@withLock ApiResult.Failure.Error(ApiResult.HTTP_NOT_FOUND, strings.memoNotFound)
         if (!allowed(MemoPermissions.forSpaceMemo(current, account, currentUser))) {
-            return@withLock ApiResult.Failure.Error(ApiResult.HTTP_FORBIDDEN, "You cannot edit this memo.")
+            return@withLock ApiResult.Failure.Error(ApiResult.HTTP_FORBIDDEN, strings.memoEditForbidden)
         }
         if (current.content != original.content || current.visibility != original.visibility ||
             current.space != original.space || current.hasConflict != original.hasConflict ||
             current.conflictRemoteContent != original.conflictRemoteContent ||
             current.conflictRemoteUpdatedAt != original.conflictRemoteUpdatedAt
         ) {
-            return@withLock ApiResult.Failure.Error(409, "This memo changed. Reopen it before saving.")
+            return@withLock ApiResult.Failure.Error(409, strings.memoChanged)
         }
         write(current)
     }
@@ -1136,10 +1136,10 @@ class SyncingRepository(
         space: String? = null,
         resources: List<Resource>? = null,
     ): ApiResult<SpaceMemoEntity> {
-        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException("Space cache unavailable"))
+        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException(strings.spaceCacheUnavailable))
         return try {
             val existing = dao.getByRemoteId(accountKey, remoteId)
-                ?: return ApiResult.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
+                ?: return ApiResult.Failure.Exception(IllegalStateException(strings.memoNotFound))
             val nextContent = content ?: existing.content
             val nextBase = existing.baseContent ?: if (nextContent != existing.content) existing.content else null
             val updated = existing.copy(
@@ -1171,10 +1171,10 @@ class SyncingRepository(
         visibility: MemoVisibility? = null,
         pinned: Boolean? = null,
     ): ApiResult<SpaceMemoEntity> {
-        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException("Space cache unavailable"))
+        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException(strings.spaceCacheUnavailable))
         return try {
             val existing = dao.getByRemoteId(accountKey, remoteId)
-                ?: return ApiResult.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
+                ?: return ApiResult.Failure.Exception(IllegalStateException(strings.memoNotFound))
             val updated = existing.copy(
                 content = resolvedContent,
                 visibility = visibility ?: existing.visibility,
@@ -1200,7 +1200,7 @@ class SyncingRepository(
     }
 
     suspend fun deleteSpaceMemo(remoteId: String): ApiResult<Unit> {
-        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException("Space cache unavailable"))
+        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException(strings.spaceCacheUnavailable))
         return try {
             val existing = dao.getByRemoteId(accountKey, remoteId)
                 ?: return ApiResult.Success(Unit)

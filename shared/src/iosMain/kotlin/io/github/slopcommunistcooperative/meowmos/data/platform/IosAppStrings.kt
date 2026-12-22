@@ -12,6 +12,9 @@ object IosAppStrings : AppStrings {
     override val memosLoginVersionHigherWarning = localized(DefaultAppStrings.memosLoginVersionHigherWarning)
     override val memosSyncVersionHigherWarning = localized(DefaultAppStrings.memosSyncVersionHigherWarning)
     override val memoNotFound = localized(DefaultAppStrings.memoNotFound)
+    override val memoEditForbidden = localized(DefaultAppStrings.memoEditForbidden) + " (403)"
+    override val memoChanged = localized(DefaultAppStrings.memoChanged) + " (409)"
+    override val spaceCacheUnavailable = localized(DefaultAppStrings.spaceCacheUnavailable)
     override val resourceNotFound = localized(DefaultAppStrings.resourceNotFound)
     override val invalidDownloadedFile = localized(DefaultAppStrings.invalidDownloadedFile)
     override val downloadedFileNotExist = localized(DefaultAppStrings.downloadedFileNotExist)

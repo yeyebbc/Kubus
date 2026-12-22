@@ -61,13 +61,13 @@ class IosFileStorage(
         val destPath = "${ensureAccountDir(accountKey)}/$safeFilename"
         val nsData = content.toNSData()
         val options = NSDataWritingAtomic or NSDataWritingFileProtectionComplete
-        check(nsData.writeToFile(destPath, options = options, error = null)) { "Could not save attachment." }
+        check(nsData.writeToFile(destPath, options = options, error = null)) { localized("Could not save attachment.") }
         return PlatformUri(NSURL.fileURLWithPath(destPath).absoluteString ?: "file://$destPath")
     }
 
     override fun saveFromUri(accountKey: String, sourceUri: PlatformUri, filename: String): PlatformUri {
         val bytes = readBytes(sourceUri)
-            ?: throw IllegalArgumentException("Unable to read source URI: ${sourceUri.value}")
+            ?: throw IllegalArgumentException(localized("Could not read attachment."))
         return saveBytes(accountKey, bytes, filename)
     }
 
@@ -114,7 +114,7 @@ class IosFileStorage(
                 create = true,
                 error = null,
             )
-            val base = requireNotNull(url?.path) { "Unable to resolve NSApplicationSupportDirectory" }
+            val base = requireNotNull(url?.path) { localized("Couldn’t open app storage.") }
             val kubusDir = "$base/Kubus"
             NSFileManager.defaultManager.createDirectoryAtPath(
                 path = kubusDir,

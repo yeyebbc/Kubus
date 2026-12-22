@@ -9,6 +9,9 @@ interface AppStrings {
     val memosLoginVersionHigherWarning: String
     val memosSyncVersionHigherWarning: String
     val memoNotFound: String
+    val memoEditForbidden: String get() = "You cannot edit this memo."
+    val memoChanged: String get() = "This memo changed. Reopen it before saving."
+    val spaceCacheUnavailable: String get() = "Space cache unavailable"
     val resourceNotFound: String
     val invalidDownloadedFile: String
     val downloadedFileNotExist: String

@@ -20,6 +20,7 @@ import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
 import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
+import platform.Foundation.NSLog
 import platform.Foundation.NSData
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
@@ -65,7 +66,9 @@ class IosTokenStorage(
                         CFDictionaryAddValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
                         status = SecItemAdd(query, null)
                     }
-                    check(status == errSecSuccess) { "Keychain save failed ($status)." }
+                    check(status == errSecSuccess) {
+                        localized("Couldn’t save the access token. Try again.") + " ($status)"
+                    }
                 }
             }
         }
@@ -80,7 +83,7 @@ class IosTokenStorage(
         }
         if (status == errSecItemNotFound) return null
         if (status != errSecSuccess) {
-            println("Keychain read failed ($status).")
+            NSLog("Kubus Keychain read (%d)", status)
             return null
         }
         val data = CFBridgingRelease(result.value) as? NSData ?: return null
@@ -96,7 +99,10 @@ class IosTokenStorage(
 
     override fun removeToken(accountKey: String) {
         val status = withQuery(accountKey) { SecItemDelete(it) }
-        check(status == errSecSuccess || status == errSecItemNotFound) { "Keychain removal failed ($status)." }
+        check(status == errSecSuccess || status == errSecItemNotFound) {
+            NSLog("Kubus Keychain removal (%d)", status)
+            localized("Couldn’t remove the access token. Try again.") + " ($status)"
+        }
     }
 
     private fun <T> withQuery(accountKey: String, block: (CFMutableDictionaryRef) -> T): T =

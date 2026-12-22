@@ -38,7 +38,7 @@ struct MemoDetailView: View {
     }
 
     @State private var comments: [Memo] = []
-    @State private var isLoadingComments: Bool = false
+    @State private var commentRefresh = ListRefresh()
     @State private var menu = MemoMenuState()
     @State private var showingCommentSheet: Bool = false
     @State private var selectedAttachment: KubusAttachmentItem? = nil
@@ -123,10 +123,15 @@ struct MemoDetailView: View {
                             .tint(KubusColors.neonLime)
                         }
 
-                        if isLoadingComments {
+                        if commentRefresh.failed {
+                            RetryRow(message: "Couldn’t load comments.", refresh: commentRefresh) {
+                                await loadComments(remoteId: remoteId)
+                            }
+                        }
+                        if commentRefresh.isLoading && comments.isEmpty && !commentRefresh.failed {
                             ProgressView()
                                 .frame(maxWidth: .infinity)
-                        } else if comments.isEmpty {
+                        } else if comments.isEmpty && !commentRefresh.failed {
                             Text("No comments yet.")
                                 .font(.footnote)
                                 .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
@@ -198,9 +203,9 @@ struct MemoDetailView: View {
     }
 
     private func loadComments(remoteId: String) async {
-        isLoadingComments = true
-        defer { isLoadingComments = false }
-        if let res = try? await store.facade.listComments(parentRemoteId: remoteId, pageSize: 50, pageToken: nil) {
+        if let res = await commentRefresh.load({
+            try await store.facade.listComments(parentRemoteId: remoteId, pageSize: 50, pageToken: nil)
+        }) {
             comments = res.comments
         }
     }

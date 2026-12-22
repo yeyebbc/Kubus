@@ -87,7 +87,7 @@ private struct MemoSearchField: UIViewControllerRepresentable {
     }
 }
 
-private enum SearchSuggestion: CaseIterable {
+private enum SearchSuggestion: CaseIterable, Sendable {
     case attachments, text, photos, videos, places, archived
 
     var title: String {
@@ -132,6 +132,20 @@ struct SearchView: View {
     @State private var openedMemo: SpaceFeedItem?
     @State private var selectedAttachment: KubusAttachmentItem? = nil
 
+    private struct SearchRequest: Equatable {
+        let query: String
+        let suggestion: SearchSuggestion?
+        let revision: Int
+    }
+
+    @State private var matchedRequest: SearchRequest?
+    @State private var memoResults: [SpaceFeedItem] = []
+    @State private var attachmentResults: [KubusAttachmentItem] = []
+
+    private var searchRequest: SearchRequest {
+        SearchRequest(query: trimmedQuery, suggestion: suggestion, revision: store.searchRevision)
+    }
+
     private var fade: Animation? { reduceMotion ? nil : KubusMotion.supportControl }
     private var showingSuggestions: Bool { trimmedQuery.isEmpty && suggestion == nil }
 
@@ -139,62 +153,58 @@ struct SearchView: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var memoResults: [SpaceFeedItem] {
-        if suggestion == .archived {
-            let archived = store.archivedMemos.filter {
-                trimmedQuery.isEmpty || $0.content.localizedCaseInsensitiveContains(trimmedQuery)
-            }
-            return archived.map(SpaceFeedItem.own).sorted { $0.epochMillis > $1.epochMillis }
+    private func search(_ request: SearchRequest) async {
+        let filter = request.suggestion
+        let term = request.query
+        guard !term.isEmpty || filter != nil else {
+            memoResults = []
+            attachmentResults = []
+            matchedRequest = nil
+            return
         }
-        let ownHits = store.facade.searchMemos(
-            active: store.memos,
-            archived: store.archivedMemos,
-            query: trimmedQuery,
-            includeArchived: false
-        )
-        let otherSpaceCandidates = store.libraryItems.compactMap { item -> SpaceMemoEntity? in
-            if case .other(let memo) = item { return memo }
-            return nil
-        }
-        let spaceHits: [SpaceMemoEntity]
-        if trimmedQuery.isEmpty {
-            spaceHits = otherSpaceCandidates
-        } else {
-            spaceHits = otherSpaceCandidates.filter { entity in
-                entity.content.localizedCaseInsensitiveContains(trimmedQuery)
-                    || (entity.creatorName?.localizedCaseInsensitiveContains(trimmedQuery) ?? false)
+        do {
+            if !term.isEmpty { try await Task.sleep(for: .milliseconds(140)) }
+            var memos: [SpaceFeedItem] = []
+            if filter?.searchesAttachments != true {
+                let index = filter == .archived ? store.archiveSearch : store.memoSearch
+                let positions = try await index.matchingIndices(
+                    query: term, textOnly: filter == .text, placesOnly: filter == .places
+                )
+                guard !Task.isCancelled, request == searchRequest else { return }
+                if filter == .archived {
+                    let archived = store.archivedMemos
+                    memos = positions.map { .own(archived[$0.intValue]) }
+                } else {
+                    let library = store.libraryItems
+                    memos = positions.map { library[$0.intValue] }
+                }
             }
+            let files = filter?.searchesAttachments == false ? [] :
+                await Self.matchingFiles(store.searchableAttachments, term: term, filter: filter)
+            guard !Task.isCancelled, request == searchRequest else { return }
+            memoResults = memos
+            attachmentResults = files
+            matchedRequest = request
+        } catch {
+            // A newer query or a different library snapshot superseded this search.
+            return
         }
-
-        let combined = ownHits.map(SpaceFeedItem.own) + spaceHits.map(SpaceFeedItem.other)
-        return combined.filter { result in
-            switch (suggestion, result) {
-            case (.text, .own(let memo)): memo.resources.isEmpty && !memo.content.isEmpty
-            case (.text, .other(let memo)): memo.parsedResources.isEmpty && !memo.content.isEmpty
-            case (.places, .own(let memo)): memo.location != nil
-            case (.places, .other(let memo)): memo.location != nil
-            default: true
-            }
-        }.sorted { $0.epochMillis > $1.epochMillis }
     }
 
-    private var attachmentResults: [KubusAttachmentItem] {
-        let allItems = store.searchableAttachments.filter { item in
-            switch suggestion {
-            case .photos: item.isImage
-            case .videos:
-                item.mimeType?.lowercased().hasPrefix("video/") == true ||
-                    ["mov", "mp4", "m4v", "webm", "mkv", "avi"].contains((item.filename as NSString).pathExtension.lowercased())
-            default: true
+    @concurrent
+    private static func matchingFiles(_ files: [KubusAttachmentItem], term: String,
+                                      filter: SearchSuggestion?) async -> [KubusAttachmentItem] {
+        let matches = files.filter { item in
+            guard !Task.isCancelled else { return false }
+            if filter == .photos && !item.isImage { return false }
+            if filter == .videos && item.mimeType?.lowercased().hasPrefix("video/") != true &&
+                !["mov", "mp4", "m4v", "webm", "mkv", "avi"].contains((item.filename as NSString).pathExtension.lowercased()) {
+                return false
             }
+            return term.isEmpty || item.filename.localizedCaseInsensitiveContains(term)
+                || (item.mimeType?.localizedCaseInsensitiveContains(term) ?? false)
         }
-        guard !trimmedQuery.isEmpty else {
-            return allItems
-        }
-        return allItems.filter { item in
-            item.filename.localizedCaseInsensitiveContains(trimmedQuery)
-                || (item.mimeType?.localizedCaseInsensitiveContains(trimmedQuery) ?? false)
-        }
+        return matches.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
     }
 
     var body: some View {
@@ -216,6 +226,7 @@ struct SearchView: View {
         .background {
             KubusColors.canvas(for: colorScheme).ignoresSafeArea()
         }
+        .task(id: searchRequest) { await search(searchRequest) }
         .task {
             await store.loadArchivedMemos()
             await store.loadResources()
@@ -322,15 +333,32 @@ struct SearchView: View {
     }
 
     private var results: some View {
-        let memos = suggestion?.searchesAttachments == true ? [] : memoResults
-        let attachments = suggestion?.searchesAttachments == false ? [] : attachmentResults
+        let archive = suggestion == .archived
+        let files = suggestion?.searchesAttachments != false
+        let pending = matchedRequest != searchRequest
+        let memos = pending ? [] : memoResults
+        let attachments = pending ? [] : attachmentResults
         let empty = memos.isEmpty && attachments.isEmpty
-        return ZStack(alignment: .topLeading) {
-            if empty {
+        let failed = (archive && store.archiveRefresh.failed) || (files && store.resourcesRefresh.failed)
+        let loading = (archive && store.archiveRefresh.isLoading) || (files && store.resourcesRefresh.isLoading)
+        return VStack(alignment: .leading, spacing: KubusSpacing.sm) {
+            if archive && store.archiveRefresh.failed {
+                RetryRow(message: "Couldn’t load archived memos.", refresh: store.archiveRefresh) {
+                    await store.loadArchivedMemos()
+                }
+            }
+            if files && store.resourcesRefresh.failed {
+                RetryRow(message: "Couldn’t load attachments.", refresh: store.resourcesRefresh) {
+                    await store.loadResources()
+                }
+            }
+            if empty && !failed && (loading || pending) {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 48)
+            } else if empty && !failed {
                 ContentUnavailableView("No Results", systemImage: "magnifyingglass")
                     .padding(.top, 48)
                     .transition(.opacity)
-            } else {
+            } else if !empty {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if !memos.isEmpty {
                         resultHeading(memos.count == 1 ? "1 Memo" : "\(memos.count) Memos")

@@ -3,48 +3,6 @@ import KubusShared
 import NaturalLanguage
 import Charts
 
-struct ActivityStats {
-    let days: [Date: [MemoEntity]]
-    let monthly: [Int]
-    let dailyStreak: Int
-    let weeklyStreak: Int
-    let currentStreak: Int
-
-    init(_ memos: [MemoEntity]) {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let groups = Dictionary(grouping: memos) {
-            calendar.startOfDay(for: Date(timeIntervalSince1970: Double($0.date.toEpochMilliseconds()) / 1000))
-        }
-        days = groups
-        var counts = Array(repeating: 0, count: 12)
-        for (day, entries) in groups where calendar.isDate(day, equalTo: today, toGranularity: .year) {
-            let month = calendar.component(.month, from: day)
-            if month <= counts.count { counts[month - 1] += entries.count }
-        }
-        monthly = counts
-        let dates = groups.keys.sorted()
-        let weeks = Set(dates.compactMap { calendar.dateInterval(of: .weekOfYear, for: $0)?.start })
-        func streak(_ starts: [Date], step: Calendar.Component) -> (longest: Int, last: Int) {
-            var longest = 0
-            var run = 0
-            var previous: Date?
-            for start in starts {
-                let next = previous.flatMap { calendar.date(byAdding: step, value: 1, to: $0) }
-                run = start == next ? run + 1 : 1
-                longest = max(longest, run)
-                previous = start
-            }
-            return (longest, run)
-        }
-        let daily = streak(dates, step: .day)
-        dailyStreak = daily.longest
-        weeklyStreak = streak(weeks.sorted(), step: .weekOfYear).longest
-        currentStreak = dates.last.map { calendar.isDateInToday($0) || calendar.isDateInYesterday($0) } == true
-            ? daily.last : 0
-    }
-}
-
 private struct WordCount: View {
     let memos: [MemoEntity]
     @State private var total: Int?
@@ -83,7 +41,7 @@ struct InsightsPreview: View {
     let store: KubusAppStore
 
     var body: some View {
-        let stats = store.activityStats
+        let stats = store.activity.stats
         VStack(alignment: .leading, spacing: 12) {
             Text("Insights").font(.headline)
             HStack(alignment: .bottom, spacing: 24) {
@@ -114,7 +72,7 @@ struct InsightsView: View {
     private let calendar = Calendar.current
 
     var body: some View {
-        let stats = store.activityStats
+        let (stats, entries) = store.activity
         List {
             Section("Streaks") {
                 LabeledContent("Current Streak", value: String(localized: "\(stats.currentStreak) Days"))
@@ -134,7 +92,7 @@ struct InsightsView: View {
             Section("Calendar") {
                 calendarGrid(stats)
                 if let day = selectedDay {
-                    ForEach(stats.days[day] ?? []) { memo in
+                    ForEach((stats.days[day] ?? []).map { entries[$0] }) { memo in
                         MemoCard(item: .own(memo)) {
                             MemoPreviewContent(store: store, item: .own(memo))
                         }

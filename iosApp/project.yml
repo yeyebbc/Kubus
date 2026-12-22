@@ -55,6 +55,8 @@ targets:
       - Kubus/Features/Editor/MarkdownEditor.swift
       - Kubus/Features/Editor/MemoDraft.swift
       - Kubus/State/StoragePolicy.swift
+      - Kubus/State/ListRefresh.swift
+      - Kubus/Features/Shell/ActivityStats.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

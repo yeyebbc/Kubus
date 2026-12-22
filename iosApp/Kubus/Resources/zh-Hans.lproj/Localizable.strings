@@ -247,3 +247,19 @@
 "Some account data may still be on this device. Kubus will retry the next time it opens and before adding that account again." = "本机上可能还有该账号的数据。下次打开 Kubus 或重新添加该账号前，应用会自动重试清理。";
 "Later" = "稍后";
 "Couldn’t finish removing the previous account data. Try signing in again later." = "旧账号的数据尚未清理完毕，请稍后再试。";
+
+/* Refresh, permissions and storage */
+"Couldn’t load spaces." = "无法加载空间列表。";
+"Couldn’t load comments." = "无法加载评论。";
+"Couldn’t load archived memos." = "无法加载已归档的笔记。";
+"Couldn’t load attachments." = "无法加载附件。";
+"Couldn’t restore the selected space." = "无法恢复上次选择的空间。";
+"Loading Tags…" = "正在加载标签…";
+"You cannot edit this memo." = "你没有权限编辑这条笔记。";
+"This memo changed. Reopen it before saving." = "笔记已更新，请重新打开后再保存。";
+"Space cache unavailable" = "空间缓存不可用";
+"Couldn’t save the access token. Try again." = "无法将访问令牌存入钥匙串，请重试。";
+"Couldn’t remove the access token. Try again." = "无法从钥匙串移除访问令牌，请重试。";
+"Could not save attachment." = "无法保存附件。";
+"Could not read attachment." = "无法读取附件。";
+"Couldn’t open app storage." = "无法打开应用存储目录。";

@@ -247,3 +247,19 @@
 "Some account data may still be on this device. Kubus will retry the next time it opens and before adding that account again." = "Some account data may still be on this device. Kubus will retry the next time it opens and before adding that account again.";
 "Later" = "Later";
 "Couldn’t finish removing the previous account data. Try signing in again later." = "Couldn’t finish removing the previous account data. Try signing in again later.";
+
+/* Refresh, permissions and storage */
+"Couldn’t load spaces." = "Couldn’t load spaces.";
+"Couldn’t load comments." = "Couldn’t load comments.";
+"Couldn’t load archived memos." = "Couldn’t load archived memos.";
+"Couldn’t load attachments." = "Couldn’t load attachments.";
+"Couldn’t restore the selected space." = "Couldn’t restore the selected space.";
+"Loading Tags…" = "Loading Tags…";
+"You cannot edit this memo." = "You cannot edit this memo.";
+"This memo changed. Reopen it before saving." = "This memo changed. Reopen it before saving.";
+"Space cache unavailable" = "Space cache unavailable";
+"Couldn’t save the access token. Try again." = "Couldn’t save the access token. Try again.";
+"Couldn’t remove the access token. Try again." = "Couldn’t remove the access token. Try again.";
+"Could not save attachment." = "Could not save attachment.";
+"Could not read attachment." = "Could not read attachment.";
+"Couldn’t open app storage." = "Couldn’t open app storage.";

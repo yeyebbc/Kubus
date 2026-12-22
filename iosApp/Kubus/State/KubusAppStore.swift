@@ -36,19 +36,37 @@ enum SpaceFeedItem: Identifiable, Hashable {
 
 /// Replaced only when the visible entries change. Opening menus never reparses Markdown.
 @MainActor
+@Observable
 final class MemoFeed {
     let items: [SpaceFeedItem]
-    private lazy var index = MemoTagIndex(contents: Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.content) }))
-    private(set) lazy var tags = index.tags.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    private lazy var pinnedFirst = items.sorted { lhs, rhs in
+    private var index: MemoTagIndex?
+    private(set) var tags: [String] = []
+    @ObservationIgnored private lazy var pinnedFirst = items.sorted { lhs, rhs in
         if lhs.pinned != rhs.pinned { return lhs.pinned }
         return lhs.epochMillis > rhs.epochMillis
     }
 
     init(items: [SpaceFeedItem]) { self.items = items }
 
+    var loadingTags: Bool { index == nil && !items.isEmpty }
+
+    func loadTags(using facade: IosAppFacade) async {
+        guard loadingTags else { return }
+        let contents = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.content) })
+        guard let result = try? await facade.tagIndex(contents: contents), !Task.isCancelled else { return }
+        let sorted = await Self.sortedTags(result.tags)
+        guard !Task.isCancelled else { return }
+        tags = sorted
+        index = result
+    }
+
+    @concurrent
+    private static func sortedTags(_ tags: [String]) async -> [String] {
+        tags.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     func filtered(by tag: String?) -> [SpaceFeedItem] {
-        guard let tag else { return pinnedFirst }
+        guard let tag, let index else { return pinnedFirst }
         let matches = index.matchingIds(tag: tag)
         return pinnedFirst.filter { matches.contains($0.id) }
     }
@@ -63,14 +81,15 @@ final class KubusAppStore {
     var currentAccount: Account? {
         didSet {
             if oldValue?.accountKey() != currentAccountKey {
-                cachedStats = nil
+                activity = (ActivityStats([]), [])
+                memoRevision += 1
                 rebuildLibrary()
             }
         }
     }
     private var observedMemos: [MemoEntity] = [] {
         didSet {
-            cachedStats = nil
+            memoRevision += 1
             rebuildLibrary()
         }
     }
@@ -78,17 +97,26 @@ final class KubusAppStore {
         guard observedMemos.first?.accountKey == currentAccountKey else { return [] }
         return observedMemos
     }
-    @ObservationIgnored private var cachedStats: (day: Date, stats: ActivityStats)?
-    var activityStats: ActivityStats {
+    private(set) var memoRevision = 0
+    private(set) var activity: (stats: ActivityStats, memos: [MemoEntity]) = (ActivityStats([]), [])
+
+    func updateActivity() async {
+        let revision = memoRevision
         let entries = memos
-        let day = Calendar.current.startOfDay(for: .now)
-        if let cachedStats, cachedStats.day == day { return cachedStats.stats }
-        let stats = ActivityStats(entries)
-        cachedStats = (day, stats)
-        return stats
+        let stats = await ActivityStats.calculate(entries.map { $0.date.toEpochMilliseconds() })
+        guard revision == memoRevision, !Task.isCancelled else { return }
+        activity = (stats, entries)
     }
 
-    var archivedMemos: [MemoEntity] = []
+    private(set) var searchRevision = 0
+    private(set) var memoSearch = MemoSearchIndex(own: [], others: [])
+    private(set) var archiveSearch = MemoSearchIndex(own: [], others: [])
+    var archivedMemos: [MemoEntity] = [] {
+        didSet {
+            archiveSearch = MemoSearchIndex(own: archivedMemos, others: [])
+            searchRevision += 1
+        }
+    }
     var spaces: [MemoSpace] = [] {
         didSet { if spaces != oldValue { rebuildLibrary() } }
     }
@@ -116,7 +144,9 @@ final class KubusAppStore {
         unsyncedCount: 0,
         errorMessage: nil
     )
-    var isLoadingSpaces: Bool = false
+    let spacesRefresh = ListRefresh()
+    let archiveRefresh = ListRefresh()
+    let resourcesRefresh = ListRefresh()
     private(set) var isRestoringFeed = true
     var cleanupPending = false
 
@@ -142,7 +172,6 @@ final class KubusAppStore {
     }
 
     @ObservationIgnored private var observation: KubusFlowHandle?
-    @ObservationIgnored private var spacesRequest = 0
     @ObservationIgnored private var selectionRevision = 0
 
     init(facade: IosAppFacade? = nil) {
@@ -181,6 +210,8 @@ final class KubusAppStore {
         let ownIDs = Set(memos.compactMap(\.remoteId))
         let others = visible.filter { !ownIDs.contains($0.remoteId) }
         libraryItems = memos.map(SpaceFeedItem.own) + others.map(SpaceFeedItem.other)
+        memoSearch = MemoSearchIndex(own: memos, others: others)
+        searchRevision += 1
         rebuildFeed()
     }
 
@@ -198,7 +229,8 @@ final class KubusAppStore {
                 items.append(KubusAttachmentItem(resource: resource))
             }
         }
-        searchableAttachments = items.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+        searchableAttachments = items
+        searchRevision += 1
     }
 
     func capabilities(for item: SpaceFeedItem) -> MemoCapabilities? {
@@ -224,8 +256,9 @@ final class KubusAppStore {
                     self.errorBanner = nil
                     self.syncError = nil
                     self.spaceError = nil
-                    self.spacesRequest += 1
-                    self.isLoadingSpaces = false
+                    self.spacesRefresh.reset()
+                    self.archiveRefresh.reset()
+                    self.resourcesRefresh.reset()
                     self.selectionRevision += 1
                     self.isRestoringFeed = self.isRemoteAccount
                     self.selectedSpace = nil
@@ -312,23 +345,20 @@ final class KubusAppStore {
     func loadSpaces() async {
         let revision = selectionRevision
         let key = currentAccountKey
-        spacesRequest += 1
-        let request = spacesRequest
-        isLoadingSpaces = true
-        defer { if request == spacesRequest { isLoadingSpaces = false } }
-        if let res = try? await facade.listSpaces(), res.errorMessage == nil,
-           request == spacesRequest, key == currentAccountKey {
-            spaces = res.spaces
-            if !key.isEmpty && revision == selectionRevision {
-                let confirmed = try? await facade.resolveSavedHomeFeedSpace(
-                    accountKey: currentAccountKey,
-                    availableSpaces: res.spaces,
-                    spacesConfirmedFromServer: true
-                )
-                guard revision == selectionRevision, request == spacesRequest else { return }
-                if selectedSpace?.name != confirmed?.name || selectedSpace?.title != confirmed?.title {
-                    selectedSpace = confirmed
-                }
+        guard let loaded = await spacesRefresh.load({ try await facade.listSpaces() }),
+              key == currentAccountKey else { return }
+        spaces = loaded
+        guard !key.isEmpty, revision == selectionRevision else { return }
+        let request = spacesRefresh.revision
+        do {
+            let confirmed = try await facade.resolveSavedHomeFeedSpace(
+                accountKey: key, availableSpaces: loaded, spacesConfirmedFromServer: true
+            )
+            guard revision == selectionRevision, request == spacesRefresh.revision else { return }
+            if selectedSpace != confirmed { selectedSpace = confirmed }
+        } catch {
+            if revision == selectionRevision, request == spacesRefresh.revision {
+                errorBanner = String(localized: "Couldn’t restore the selected space.")
             }
         }
     }
@@ -350,15 +380,15 @@ final class KubusAppStore {
 
     func loadArchivedMemos() async {
         let key = currentAccountKey
-        if let items = try? await facade.listArchivedMemos(), key == currentAccountKey {
+        if let items = await archiveRefresh.load({ try await facade.listArchivedMemos() }), key == currentAccountKey {
             archivedMemos = items
         }
     }
 
     func loadResources() async {
         let key = currentAccountKey
-        if let res = try? await facade.listResources(), key == currentAccountKey {
-            resources = res.resources
+        if let items = await resourcesRefresh.load({ try await facade.listResources() }), key == currentAccountKey {
+            resources = items
             let synced = Set((memos + archivedMemos).filter { !$0.needsSync && !$0.isDeleted }.map(\.identifier))
             let files = resources.compactMap { StoragePolicy.Attachment($0, syncedMemos: synced) }
             if !files.isEmpty { await StoragePolicy.apply(to: files) }

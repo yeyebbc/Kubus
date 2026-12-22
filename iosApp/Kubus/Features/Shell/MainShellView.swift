@@ -44,6 +44,10 @@ struct MainShellView: View {
                     }
                 }
         }
+        .task(id: store.memoRevision) { await store.updateActivity() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            Task { await store.updateActivity() }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let message = store.visibleError {
                 errorCard(message)
@@ -97,7 +101,11 @@ struct MainShellView: View {
                 ForEach(store.spaces, id: \.name) { space in
                     spaceRow(space, count: counts[space.name, default: 0])
                 }
-                if store.isLoadingSpaces && store.spaces.isEmpty {
+                if store.spacesRefresh.failed {
+                    RetryRow(message: "Couldn’t load spaces.", refresh: store.spacesRefresh) {
+                        await store.loadSpaces()
+                    }
+                } else if store.spacesRefresh.isLoading && store.spaces.isEmpty {
                     ProgressView()
                 }
             }

@@ -40,6 +40,7 @@ struct MemosFeedView: View {
     @State private var selection = Set<String>()
 
     private var items: [SpaceFeedItem] {
+        if store.selectedTag != nil && store.feed.loadingTags { return [] }
         let feed = store.feed.filtered(by: store.effectiveSelectedTag)
         switch order {
         case .pinned: return feed
@@ -70,7 +71,9 @@ struct MemosFeedView: View {
                     }
                     .font(.subheadline)
                 }
-                if feed.isEmpty {
+                if store.selectedTag != nil && store.feed.loadingTags {
+                    ProgressView()
+                } else if feed.isEmpty {
                     if let space = store.selectedSpace {
                         ContentUnavailableView("No Notes in \(space.title)", systemImage: "note.text",
                             description: Text("Pull to refresh or post a shared note to this Space."))
@@ -102,6 +105,7 @@ struct MemosFeedView: View {
         }
         .background(KubusColors.canvas(for: colorScheme))
         .refreshable { await store.sync() }
+        .task(id: ObjectIdentifier(store.feed)) { await store.feed.loadTags(using: store.facade) }
         .navigationTitle(store.selectedSpace?.title ?? String(localized: "Personal"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -167,7 +171,9 @@ struct MemosFeedView: View {
             Button("Select Memos", systemImage: "checkmark.circle") { selecting = true }
                 .disabled(feed.isEmpty)
             let tags = store.feed.tags
-            if !tags.isEmpty {
+            if store.feed.loadingTags {
+                Label("Loading Tags…", systemImage: "tag")
+            } else if !tags.isEmpty {
                 Menu {
                     Picker("Tags", selection: Binding(get: { store.effectiveSelectedTag }, set: { store.selectedTag = $0 })) {
                         Text("All").tag(nil as String?)

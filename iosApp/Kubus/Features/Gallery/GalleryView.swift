@@ -12,8 +12,18 @@ struct GalleryView: View {
     ]
 
     var body: some View {
-        Group {
-            if store.resources.isEmpty {
+        VStack(spacing: KubusSpacing.sm) {
+            if store.resourcesRefresh.failed {
+                RetryRow(message: "Couldn’t load attachments.", refresh: store.resourcesRefresh) {
+                    await store.loadResources()
+                }
+                .padding(.horizontal, KubusSpacing.lg)
+            }
+            if store.resources.isEmpty && store.resourcesRefresh.failed {
+                Spacer()
+            } else if store.resources.isEmpty && store.resourcesRefresh.isLoading {
+                ProgressView()
+            } else if store.resources.isEmpty {
                 ContentUnavailableView(
                     "No Attachments",
                     systemImage: "photo.on.rectangle.angled",
@@ -40,6 +50,7 @@ struct GalleryView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(KubusColors.canvas(for: colorScheme))
         .navigationTitle("Gallery")
         .refreshable {
