@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KubusShared
 
 /// Drafts stay on this device, outside the memo sync queue.
 struct MemoDraft: Codable, Equatable {
@@ -18,15 +19,20 @@ struct MemoDraft: Codable, Equatable {
     }
 
     private static func folder(_ accountKey: String) -> URL {
-        URL.applicationSupportDirectory.appending(path: "MemoDrafts").appending(path: key(accountKey))
+        URL.applicationSupportDirectory.appending(path: "MemoDrafts")
+            .appending(path: IosFileStorage.companion.draftDirectoryName(accountKey: accountKey))
     }
 
     static func file(accountKey: String, destination: String) -> URL {
         folder(accountKey).appending(path: key(destination) + ".json")
     }
 
-    static func removeAll(accountKey: String) throws {
-        try remove(folder(accountKey))
+    /// Only move the unreadable original aside when the user explicitly starts over.
+    @discardableResult
+    static func setAside(_ url: URL) throws -> URL {
+        let backup = url.appendingPathExtension(UUID().uuidString + ".recovery")
+        try FileManager.default.moveItem(at: url, to: backup)
+        return backup
     }
 
     static func remove(_ url: URL) throws {
@@ -36,8 +42,11 @@ struct MemoDraft: Codable, Equatable {
     }
 
     static func read(_ url: URL) throws -> Self? {
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+        do {
+            return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
     }
 
     func write(_ url: URL) throws {

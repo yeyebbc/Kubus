@@ -233,9 +233,12 @@ class IosAppFacade(
     }
 
     @Throws(Exception::class)
-    suspend fun removeAccount(accountKey: String) {
-        graph.accountService.removeAccount(accountKey)
-    }
+    suspend fun removeAccount(accountKey: String): IosSimpleResult =
+        IosSimpleResult(graph.accountService.removeAccount(accountKey))
+
+    @Throws(Exception::class)
+    suspend fun retryAccountCleanup(): IosSimpleResult =
+        IosSimpleResult(graph.accountService.retryAccountCleanup())
 
     suspend fun sync(force: Boolean): IosSimpleResult {
         val result = graph.memoService.sync(force)

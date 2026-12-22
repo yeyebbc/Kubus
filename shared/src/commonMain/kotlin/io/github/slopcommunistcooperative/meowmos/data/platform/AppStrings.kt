@@ -19,6 +19,7 @@ interface AppStrings {
     val attachmentUploadFailed: String
     val transferLocalAccountOnly: String
     val localBackupReadWriteFailed: String
+    val accountCleanupPending: String get() = "Couldn’t finish removing the previous account data. Try signing in again later."
 
     fun memosSupportedVersions(
         v0Min: String = MemosVersionSupport.MEMOS_V0_MIN_VERSION_NAME,

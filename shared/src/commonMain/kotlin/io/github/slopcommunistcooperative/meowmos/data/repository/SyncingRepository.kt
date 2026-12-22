@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
+import io.github.slopcommunistcooperative.meowmos.data.local.dao.SavedMemo
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.SpaceMemoDao
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoWithResources
@@ -139,19 +140,9 @@ class SyncingRepository(
                 lastModified = now,
                 lastSyncedAt = null
             )
-            memoDao.insertMemo(localMemo)
-
-            resources.forEach { resource ->
-                memoDao.attachResourceToMemo(resource, localMemo.identifier, accountKey)
-            }
-
-            refreshUnsyncedCount()
-            if (deferPush) {
-                deferredPushes.schedule(localMemo.identifier)
-            } else {
-                enqueuePushMemo(localMemo.identifier)
-            }
-            ApiResult.Success(withResources(localMemo))
+            val saved = checkNotNull(memoDao.saveMemoWithResources(localMemo, resources, append = true))
+            afterSave(saved, deferPush)
+            ApiResult.Success(saved.memo)
         } catch (e: Exception) {
             ApiResult.Failure.Exception(e)
         }
@@ -170,14 +161,14 @@ class SyncingRepository(
         appendResources: Boolean,
     ): ApiResult<MemoEntity> {
         return try {
-            var updatedMemo: MemoEntity
+            var saved: SavedMemo?
             // Compare-and-set so a push reconcile landing between the read and the write (it records
             // remoteId) is not overwritten with the stale copy, which would re-create the memo remotely.
             do {
                 val existingMemo = memoDao.getMemoById(identifier, accountKey)
                     ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
 
-                updatedMemo = existingMemo.copy(
+                val updatedMemo = existingMemo.copy(
                     content = content ?: existingMemo.content,
                     location = if (location != null) location.value else existingMemo.location,
                     // Empty marks an explicit unassignment until the server acknowledges it.
@@ -188,32 +179,20 @@ class SyncingRepository(
                     isDeleted = false,
                     lastModified = nextLastModified(existingMemo)
                 )
-            } while (!memoDao.insertMemoIfUnchanged(updatedMemo, existingMemo.lastModified))
-
-            if (resources != null) {
-                val existingResources = if (appendResources) emptyList() else memoDao.getMemoResources(identifier, accountKey)
-                val incomingIds = resources.mapTo(hashSetOf()) { it.identifier }
-                existingResources.forEach { existing ->
-                    if (existing.identifier !in incomingIds) {
-                        deleteLocalFile(existing)
-                        memoDao.deleteResource(existing)
-                    }
-                }
-                resources.forEach { resource ->
-                    memoDao.attachResourceToMemo(resource, identifier, accountKey)
-                }
-            }
-
-            refreshUnsyncedCount()
-            if (deferPush) {
-                deferredPushes.schedule(updatedMemo.identifier)
-            } else {
-                enqueuePushMemo(updatedMemo.identifier)
-            }
-            ApiResult.Success(withResources(updatedMemo))
+                saved = memoDao.saveMemoWithResources(updatedMemo, resources, appendResources, existingMemo.lastModified)
+            } while (saved == null)
+            afterSave(saved, deferPush)
+            ApiResult.Success(saved.memo)
         } catch (e: Exception) {
             ApiResult.Failure.Exception(e)
         }
+    }
+
+    private suspend fun afterSave(saved: SavedMemo, deferPush: Boolean) {
+        saved.removed.forEach { runCatching { deleteLocalFile(it) } }
+        if (deferPush) deferredPushes.schedule(saved.memo.identifier) else enqueuePushMemo(saved.memo.identifier)
+        // The write has committed. A failed badge refresh must not make the editor post it again.
+        runCatching { refreshUnsyncedCount() }.onFailure { setSyncError(it.message ?: strings.syncMemoFailed) }
     }
 
     override suspend fun flushPendingPush(identifier: String) {

@@ -186,7 +186,6 @@
 "Review Draft" = "查看草稿";
 "Discard Draft" = "丢弃草稿";
 "Review the draft before saving. Saving will replace the current memo text." = "请先检查草稿。保存后，草稿将覆盖当前笔记正文。";
-"Could not open the draft. Keep the editor open and try again." = "无法打开草稿，请稍后重试。";
 "Could not save the draft. Check available storage and try again." = "无法保存草稿，请检查可用存储空间后重试。";
 "Memo saved. Could not clear the draft." = "笔记已保存，但未能清除草稿。";
 "Could not read this photo. Choose another image." = "无法读取这张照片，请选择其他图片。";
@@ -237,3 +236,14 @@
 "Protected" = "登录用户可见";
 "Public" = "公开";
 "Nothing to preview" = "暂无可预览的内容";
+
+/* Draft recovery and account removal */
+"Couldn’t Open Draft" = "无法打开草稿";
+"Retry to open your draft, or keep a copy of the original file and start a new draft." = "可以重试打开草稿，也可以保留原文件的副本并新建草稿。";
+"Retry" = "重试";
+"Start New Draft" = "新建草稿";
+"Couldn’t keep a copy. Your original draft is unchanged. Check storage and retry." = "无法保留副本，原稿未改动。请检查存储空间后重试。";
+"Account Cleanup Incomplete" = "账号数据尚未清理完毕";
+"Some account data may still be on this device. Kubus will retry the next time it opens and before adding that account again." = "本机上可能还有该账号的数据。下次打开 Kubus 或重新添加该账号前，应用会自动重试清理。";
+"Later" = "稍后";
+"Couldn’t finish removing the previous account data. Try signing in again later." = "旧账号的数据尚未清理完毕，请稍后再试。";

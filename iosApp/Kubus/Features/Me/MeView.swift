@@ -141,8 +141,8 @@ struct MeView: View {
         isRemoving = true
         defer { isRemoving = false }
         do {
-            try await store.facade.removeAccount(accountKey: key)
-            try MemoDraft.removeAll(accountKey: key)
+            let result = try await store.facade.removeAccount(accountKey: key)
+            store.cleanupPending = !result.success
             KubusAttachmentLoader.shared.clearCache()
         } catch {
             removalError = error.localizedDescription

@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import io.github.slopcommunistcooperative.meowmos.data.api.*
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
 import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
@@ -83,6 +84,48 @@ class LocationSyncTest {
     private fun <T> success(response: ApiResult<T>): T {
         assertTrue("Expected success, got $response", response is ApiResult.Success)
         return (response as ApiResult.Success).data
+    }
+
+    @Test fun attachmentFailureRollsBackCreateAndEditForBothRepositories() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val local = LocalDatabaseRepository(database.memoDao(), FileStorage(context))
+        verifyAttachmentRollback(local, Account.Local().accountKey())
+        verifyAttachmentRollback(repository, account.accountKey())
+    }
+
+    private suspend fun verifyAttachmentRollback(repo: AbstractMemoRepository, key: String) {
+        val dao = database.memoDao()
+        val sql = database.openHelper.writableDatabase
+        val photos = listOf("first", "second").map { name ->
+            ResourceEntity("$key-$name", accountKey = key, date = Clock.System.now(), filename = name,
+                uri = "file:///$name", mimeType = "image/png").also { dao.insertResource(it) }
+        }
+        val failSecond = """
+            CREATE TRIGGER fail_second BEFORE INSERT ON resources
+            WHEN NEW.filename = 'second' AND NEW.memoId IS NOT NULL
+            BEGIN SELECT RAISE(ABORT, 'second attachment failed'); END
+        """.trimIndent()
+        sql.execSQL(failSecond)
+        assertTrue(repo.createMemo("new", MemoVisibility.PRIVATE, photos, deferPush = true) is ApiResult.Failure)
+        assertTrue(dao.getAllMemosForSync(key).isEmpty())
+        assertTrue(dao.getAllResources(key).all { it.memoId == null })
+        sql.execSQL("DROP TRIGGER fail_second")
+
+        val memo = success(repo.createMemo("new", MemoVisibility.PRIVATE, photos, deferPush = true))
+        assertEquals(2, memo.resources.size)
+        assertEquals(1, dao.getAllMemosForSync(key).size)
+        val more = photos.map { it.copy(identifier = it.identifier + "-extra").also { row -> dao.insertResource(row) } }
+        sql.execSQL(failSecond)
+        assertTrue(repo.updateMemo(memo.identifier, content = "edit", resources = more,
+            appendResources = true, deferPush = true) is ApiResult.Failure)
+        assertEquals("new", repo.getMemo(memo.identifier)?.content)
+        assertEquals(2, dao.getMemoResources(memo.identifier, key).size)
+        assertTrue(more.all { dao.getResourceById(it.identifier, key)?.memoId == null })
+        sql.execSQL("DROP TRIGGER fail_second")
+        val saved = success(repo.updateMemo(memo.identifier, content = "edit", resources = more,
+            appendResources = true, deferPush = true))
+        assertEquals("edit", saved.content)
+        assertEquals((photos + more).map { it.identifier }.toSet(), saved.resources.map { it.identifier }.toSet())
     }
 
     @Test fun locationCreatesPullsEditsAndRemovesAcrossSync() = runBlocking {

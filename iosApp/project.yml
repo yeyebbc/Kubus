@@ -53,6 +53,7 @@ targets:
       - KubusTests
       - Kubus/Features/Editor/EditorDestination.swift
       - Kubus/Features/Editor/MarkdownEditor.swift
+      - Kubus/Features/Editor/MemoDraft.swift
       - Kubus/State/StoragePolicy.swift
     settings:
       base:

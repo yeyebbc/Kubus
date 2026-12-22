@@ -118,6 +118,17 @@ final class KubusAppStore {
     )
     var isLoadingSpaces: Bool = false
     private(set) var isRestoringFeed = true
+    var cleanupPending = false
+
+    func retryCleanup() async {
+        do {
+            let result = try await facade.retryAccountCleanup()
+            cleanupPending = !result.success
+        } catch {
+            cleanupPending = true
+        }
+    }
+
     var errorBanner: String?
     private var syncError: String?
     private var spaceError: String?

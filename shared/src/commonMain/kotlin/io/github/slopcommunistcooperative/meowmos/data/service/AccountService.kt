@@ -102,6 +102,15 @@ class AccountService(
     @Volatile
     private var remoteRepository: RemoteRepository? = null
 
+    private val cleanup = AccountCleanup(
+        settingsDataStore, secureTokenStorage::removeToken, fileStorage::deleteAccountFiles,
+    ) { key ->
+        database.withKubusTransaction {
+            database.memoDao().deleteResourcesByAccount(key)
+            database.memoDao().deleteMemosByAccount(key)
+            database.spaceMemoDao().deleteByAccount(key)
+        }
+    }
     private val mutex = Mutex()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialization = CompletableDeferred<Unit>()
@@ -181,6 +190,7 @@ class AccountService(
     suspend fun addAccount(account: Account) {
         awaitInitialization()
         mutex.withLock {
+            check(cleanup.finish(account.accountKey())) { strings.accountCleanupPending }
             persistAccessToken(account)
             settingsDataStore.updateData { settings ->
                 val users = settings.usersList.toMutableList()
@@ -199,29 +209,18 @@ class AccountService(
         }
     }
 
-    suspend fun removeAccount(accountKey: String) {
+    suspend fun removeAccount(accountKey: String): Boolean {
         awaitInitialization()
-        mutex.withLock {
-            settingsDataStore.updateData { settings ->
-                val users = settings.usersList.toMutableList()
-                val index = users.indexOfFirst { it.accountKey == accountKey }
-                if (index != -1) {
-                    users.removeAt(index)
-                }
-                val newCurrentUser = if (settings.currentUser == accountKey) {
-                    users.firstOrNull()?.accountKey ?: ""
-                } else {
-                    settings.currentUser
-                }
-                settings.copy(
-                    usersList = users,
-                    currentUser = newCurrentUser,
-                )
-            }
+        return mutex.withLock {
+            cleanup.markRemoved(accountKey)
             updateCurrentAccount(currentAccount.first())
-            purgeAccountData(accountKey)
-            secureTokenStorage.removeToken(accountKey)
+            cleanup.finish(accountKey)
         }
+    }
+
+    suspend fun retryAccountCleanup(): Boolean {
+        awaitInitialization()
+        return mutex.withLock { cleanup.retryAll() }
     }
 
     /**
@@ -297,14 +296,6 @@ class AccountService(
     private fun localUriForResource(resource: ResourceEntity): PlatformUri? {
         val raw = resource.localUri ?: resource.uri
         return if (raw.startsWith("file:")) PlatformUri(raw) else null
-    }
-
-    private suspend fun purgeAccountData(accountKey: String) {
-        val memoDao = database.memoDao()
-        memoDao.deleteResourcesByAccount(accountKey)
-        memoDao.deleteMemosByAccount(accountKey)
-        database.spaceMemoDao().deleteByAccount(accountKey)
-        fileStorage.deleteAccountFiles(accountKey)
     }
 
     private suspend fun updateAccountFromSyncedUser(accountKey: String, user: User) {

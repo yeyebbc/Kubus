@@ -8,4 +8,5 @@ data class Settings(
     val currentUser: String = "",
     val appLockEnabled: Boolean = false,
     val dynamicColorEnabled: Boolean = false,
+    val pendingAccountRemovals: Set<String> = emptySet(),
 )

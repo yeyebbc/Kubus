@@ -44,6 +44,7 @@ struct MemoEditorSheet: View {
     @State private var originalVisibility: MemoVisibility = .private_
     @State private var editorAccount = ""
     @State private var draftURL: URL?
+    @State private var unreadableDraft: URL?
     @State private var confirmingClose = false
     @State private var draftConflict = false
 
@@ -173,7 +174,11 @@ struct MemoEditorSheet: View {
                         .padding(.bottom, KubusSpacing.sm)
                 }
             }
-            .disabled(!destinationReady || isSaving)
+            .disabled(!destinationReady || isSaving || unreadableDraft != nil)
+            .accessibilityHidden(unreadableDraft != nil)
+            .overlay {
+                if let unreadableDraft { draftRecovery(unreadableDraft) }
+            }
             .padding(.top, KubusSpacing.md)
             .background(KubusColors.canvas(for: colorScheme))
             .navigationTitle(editingMemo == nil ? "New Memo" : "Edit Memo")
@@ -194,7 +199,7 @@ struct MemoEditorSheet: View {
                                 .fontWeight(.bold)
                         }
                     }
-                    .disabled(isBusy || !destinationReady || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachedFilenames.isEmpty))
+                    .disabled(isBusy || !destinationReady || unreadableDraft != nil || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachedFilenames.isEmpty))
                 }
             }
             .interactiveDismissDisabled(isDirty || isBusy)
@@ -251,20 +256,45 @@ struct MemoEditorSheet: View {
         if destination.closeRequested { handleClose() }
     }
 
+    private func draftRecovery(_ url: URL) -> some View {
+        ContentUnavailableView {
+            Label("Couldn’t Open Draft", systemImage: "doc.badge.ellipsis")
+        } description: {
+            Text(errorMessage ?? String(localized: "Retry to open your draft, or keep a copy of the original file and start a new draft."))
+        } actions: {
+            Button("Retry") { restoreDraft() }
+                .buttonStyle(.borderedProminent)
+            Button("Start New Draft") {
+                do {
+                    try MemoDraft.setAside(url)
+                    errorMessage = nil
+                    draftURL = url
+                    unreadableDraft = nil
+                } catch {
+                    errorMessage = String(localized: "Couldn’t keep a copy. Your original draft is unchanged. Check storage and retry.")
+                }
+            }
+        }
+        .background(KubusColors.canvas(for: colorScheme))
+    }
+
     private func restoreDraft() {
+        errorMessage = nil
         originalVisibility = visibility
         let destination = editingMemo?.id ?? "new:\(selectedSpace?.name ?? "")"
         let url = MemoDraft.file(accountKey: editorAccount, destination: destination)
         do {
             let saved = try MemoDraft.read(url)
             draftURL = url
+            unreadableDraft = nil
             guard let saved else { return }
             content = saved.content
             visibility = availableVisibilities.first { $0.name == saved.visibility } ?? .private_
             photos = saved.photos
             draftConflict = saved.originalContent != editingMemo?.content
         } catch {
-            errorMessage = String(localized: "Could not open the draft. Keep the editor open and try again.")
+            draftURL = nil
+            unreadableDraft = url
         }
     }
 
@@ -297,7 +327,7 @@ struct MemoEditorSheet: View {
     }
 
     private func handleSubmit() {
-        guard !isBusy, destination.requestSubmit() else { return }
+        guard !isBusy, unreadableDraft == nil, destination.requestSubmit() else { return }
         Task { await saveMemo() }
     }
 
@@ -312,7 +342,7 @@ struct MemoEditorSheet: View {
     }
 
     private func saveMemo() async {
-        guard !isBusy, destinationReady, editorAccount == store.currentAccountKey else { return }
+        guard !isBusy, destinationReady, unreadableDraft == nil, editorAccount == store.currentAccountKey else { return }
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachedFilenames.isEmpty else { return }
         persistDraft()
         isSaving = true

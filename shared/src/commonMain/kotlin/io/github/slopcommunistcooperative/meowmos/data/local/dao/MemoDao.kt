@@ -13,6 +13,8 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoWithReso
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import kotlin.time.Instant
 
+data class SavedMemo(val memo: MemoEntity, val removed: List<ResourceEntity>)
+
 @Dao
 interface MemoDao {
     @Query("SELECT * FROM memos WHERE accountKey = :accountKey AND archived = 1 ORDER BY date DESC")
@@ -78,11 +80,34 @@ interface MemoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertResource(resource: ResourceEntity)
 
+    /** A null result means the caller must re-read a concurrent edit. Files are removed only after commit. */
     @Transaction
-    suspend fun attachResourceToMemo(resource: ResourceEntity, memoId: String, accountKey: String) {
-        // The editor may still hold the pre-upload snapshot. Keep the stored server metadata.
-        val current = getResourceById(resource.identifier, accountKey) ?: resource
-        insertResource(current.copy(accountKey = accountKey, memoId = memoId))
+    suspend fun saveMemoWithResources(
+        memo: MemoEntity,
+        resources: List<ResourceEntity>?,
+        append: Boolean,
+        expectedLastModified: Instant? = null,
+    ): SavedMemo? {
+        if (expectedLastModified == null) {
+            insertMemo(memo)
+        } else if (!insertMemoIfUnchanged(memo, expectedLastModified)) {
+            return null
+        }
+
+        val removed = if (resources != null && !append) {
+            val incoming = resources.mapTo(hashSetOf()) { it.identifier }
+            getMemoResources(memo.identifier, memo.accountKey).filterNot { it.identifier in incoming }
+        } else emptyList()
+        removed.forEach { deleteResource(it) }
+
+        for (resource in resources.orEmpty()) {
+            // A concurrent upload may have updated remoteId and uri since the editor opened.
+            val current = checkNotNull(getResourceById(resource.identifier, memo.accountKey))
+            check(current.memoId == null || current.memoId == memo.identifier)
+            if (current.memoId == null) insertResource(current.copy(memoId = memo.identifier))
+        }
+        memo.resources = getMemoResources(memo.identifier, memo.accountKey)
+        return SavedMemo(memo, removed)
     }
 
     @Transaction

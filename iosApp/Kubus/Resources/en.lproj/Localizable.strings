@@ -186,7 +186,6 @@
 "Review Draft" = "Review Draft";
 "Discard Draft" = "Discard Draft";
 "Review the draft before saving. Saving will replace the current memo text." = "Review the draft before saving. Saving will replace the current memo text.";
-"Could not open the draft. Keep the editor open and try again." = "Could not open the draft. Keep the editor open and try again.";
 "Could not save the draft. Check available storage and try again." = "Could not save the draft. Check available storage and try again.";
 "Memo saved. Could not clear the draft." = "Memo saved. Could not clear the draft.";
 "Could not read this photo. Choose another image." = "Could not read this photo. Choose another image.";
@@ -237,3 +236,14 @@
 "Protected" = "Protected";
 "Public" = "Public";
 "Nothing to preview" = "Nothing to preview";
+
+/* Draft recovery and account removal */
+"Couldn’t Open Draft" = "Couldn’t Open Draft";
+"Retry to open your draft, or keep a copy of the original file and start a new draft." = "Retry to open your draft, or keep a copy of the original file and start a new draft.";
+"Retry" = "Retry";
+"Start New Draft" = "Start New Draft";
+"Couldn’t keep a copy. Your original draft is unchanged. Check storage and retry." = "Couldn’t keep a copy. Your original draft is unchanged. Check storage and retry.";
+"Account Cleanup Incomplete" = "Account Cleanup Incomplete";
+"Some account data may still be on this device. Kubus will retry the next time it opens and before adding that account again." = "Some account data may still be on this device. Kubus will retry the next time it opens and before adding that account again.";
+"Later" = "Later";
+"Couldn’t finish removing the previous account data. Try signing in again later." = "Couldn’t finish removing the previous account data. Try signing in again later.";

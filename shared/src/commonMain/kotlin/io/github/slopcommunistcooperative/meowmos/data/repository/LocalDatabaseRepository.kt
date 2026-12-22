@@ -81,18 +81,8 @@ class LocalDatabaseRepository(
                 lastModified = now,
                 lastSyncedAt = now
             )
-            memoDao.insertMemo(memo)
-
-            resources.forEach { resource ->
-                memoDao.insertResource(
-                    resource.copy(
-                        accountKey = accountKey,
-                        memoId = memo.identifier
-                    )
-                )
-            }
-
-            ApiResult.Success(withResources(memo))
+            val saved = checkNotNull(memoDao.saveMemoWithResources(memo, resources, append = true))
+            ApiResult.Success(saved.memo)
         } catch (e: Exception) {
             ApiResult.Failure.Exception(e)
         }
@@ -125,28 +115,9 @@ class LocalDatabaseRepository(
                 needsSync = false,
                 isDeleted = false
             )
-            memoDao.insertMemo(updatedMemo)
-
-            if (resources != null) {
-                val existingResources = if (appendResources) emptyList() else memoDao.getMemoResources(identifier, accountKey)
-                val incomingIds = resources.mapTo(hashSetOf()) { it.identifier }
-                existingResources.forEach { existing ->
-                    if (existing.identifier !in incomingIds) {
-                        deleteLocalFile(existing)
-                        memoDao.deleteResource(existing)
-                    }
-                }
-                resources.forEach { resource ->
-                    memoDao.insertResource(
-                        resource.copy(
-                            accountKey = accountKey,
-                            memoId = identifier
-                        )
-                    )
-                }
-            }
-
-            ApiResult.Success(withResources(updatedMemo))
+            val saved = checkNotNull(memoDao.saveMemoWithResources(updatedMemo, resources, appendResources))
+            saved.removed.forEach { runCatching { deleteLocalFile(it) } }
+            ApiResult.Success(saved.memo)
         } catch (e: Exception) {
             ApiResult.Failure.Exception(e)
         }

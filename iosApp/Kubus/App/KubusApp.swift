@@ -18,6 +18,13 @@ struct KubusApp: App {
                 }
             }
             .tint(KubusColors.adaptivePrimary)
+            .task { await store.retryCleanup() }
+            .alert("Account Cleanup Incomplete", isPresented: $store.cleanupPending) {
+                Button("Retry") { Task { await store.retryCleanup() } }
+                Button("Later", role: .cancel) {}
+            } message: {
+                Text("Some account data may still be on this device. Kubus will retry the next time it opens and before adding that account again.")
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { wasBackgrounded = true }
                 guard phase == .active, wasBackgrounded else { return }

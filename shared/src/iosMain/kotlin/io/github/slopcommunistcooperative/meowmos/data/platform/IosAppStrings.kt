@@ -22,6 +22,7 @@ object IosAppStrings : AppStrings {
     override val attachmentUploadFailed = localized(DefaultAppStrings.attachmentUploadFailed)
     override val transferLocalAccountOnly = localized(DefaultAppStrings.transferLocalAccountOnly)
     override val localBackupReadWriteFailed = localized(DefaultAppStrings.localBackupReadWriteFailed)
+    override val accountCleanupPending = localized(DefaultAppStrings.accountCleanupPending)
 
     override fun memosSupportedVersions(v0Min: String, v1Min: String, maxRange: String): String =
         localized("Kubus only supports Memos {v0} and Memos {v1} to {max}.")

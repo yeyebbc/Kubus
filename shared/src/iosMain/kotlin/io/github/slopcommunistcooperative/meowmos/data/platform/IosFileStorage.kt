@@ -5,6 +5,10 @@ import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import okio.ByteString.Companion.encodeUtf8
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import okio.SYSTEM
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
 import platform.Foundation.NSDataWritingAtomic
@@ -29,7 +33,11 @@ class IosFileStorage(
 
     private fun accountDirPath(accountKey: String): String {
         val encoded = Base64.UrlSafe.encode(accountKey.encodeToByteArray()).trimEnd('=')
-        val dir = "$baseDirectoryPath/resources/$encoded"
+        return "$baseDirectoryPath/resources/$encoded"
+    }
+
+    private fun ensureAccountDir(accountKey: String): String {
+        val dir = accountDirPath(accountKey)
         fileManager.createDirectoryAtPath(
             path = dir,
             withIntermediateDirectories = true,
@@ -50,7 +58,7 @@ class IosFileStorage(
 
     override fun saveBytes(accountKey: String, content: ByteArray, filename: String): PlatformUri {
         val safeFilename = filename.replace("/", "_")
-        val destPath = "${accountDirPath(accountKey)}/$safeFilename"
+        val destPath = "${ensureAccountDir(accountKey)}/$safeFilename"
         val nsData = content.toNSData()
         val options = NSDataWritingAtomic or NSDataWritingFileProtectionComplete
         check(nsData.writeToFile(destPath, options = options, error = null)) { "Could not save attachment." }
@@ -71,10 +79,10 @@ class IosFileStorage(
     }
 
     override fun deleteAccountFiles(accountKey: String) {
-        val dir = accountDirPath(accountKey)
-        if (fileManager.fileExistsAtPath(dir)) {
-            fileManager.removeItemAtPath(dir, error = null)
-        }
+        val drafts = checkNotNull(baseDirectoryPath.toPath().parent) / "MemoDrafts" / draftDirectoryName(accountKey)
+        val removedDrafts = runCatching { FileSystem.SYSTEM.deleteRecursively(drafts) }
+        FileSystem.SYSTEM.deleteRecursively(accountDirPath(accountKey).toPath())
+        removedDrafts.getOrThrow()
     }
 
     override fun fileExists(uri: PlatformUri): Boolean {
@@ -95,6 +103,9 @@ class IosFileStorage(
     }
 
     companion object {
+        // Match the existing Swift draft directory, including drafts created before this cleanup path.
+        fun draftDirectoryName(accountKey: String): String = accountKey.encodeUtf8().sha256().hex()
+
         fun defaultAppSupportDirectory(): String {
             val url = NSFileManager.defaultManager.URLForDirectory(
                 directory = NSApplicationSupportDirectory,
