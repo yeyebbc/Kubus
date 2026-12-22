@@ -66,6 +66,7 @@ fun <T> ApiResult<T>.getErrorMessage(strings: AppStrings = DefaultAppStrings): S
                 KubusException.Code.INVALID_ACCESS_TOKEN -> strings.invalidAccessToken
                 KubusException.Code.ACCESS_TOKEN_INVALID -> strings.accessTokenInvalidRelogin
                 KubusException.Code.INVALID_SERVER -> strings.invalidServer
+                KubusException.Code.INVALID_PARAMETER -> strings.invalidParameter
                 else -> throwable.message ?: throwable.toString()
             }
         } else {

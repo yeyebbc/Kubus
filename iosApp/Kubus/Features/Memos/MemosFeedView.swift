@@ -28,7 +28,7 @@ extension SpaceFeedItem {
 }
 
 struct MemosFeedView: View {
-    private enum Order { case pinned, newest, oldest }
+    private typealias Order = MemoFeed.Order
 
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
@@ -41,12 +41,7 @@ struct MemosFeedView: View {
 
     private var items: [SpaceFeedItem] {
         if store.selectedTag != nil && store.feed.loadingTags { return [] }
-        let feed = store.feed.filtered(by: store.effectiveSelectedTag)
-        switch order {
-        case .pinned: return feed
-        case .newest: return feed.sorted { $0.epochMillis > $1.epochMillis }
-        case .oldest: return feed.sorted { $0.epochMillis < $1.epochMillis }
-        }
+        return store.feed.filtered(by: store.effectiveSelectedTag, order: order)
     }
 
     var body: some View {
@@ -75,7 +70,7 @@ struct MemosFeedView: View {
                     ProgressView()
                 } else if feed.isEmpty {
                     if let space = store.selectedSpace {
-                        ContentUnavailableView("No Notes in \(space.title)", systemImage: "note.text",
+                        ContentUnavailableView("No Notes in \(space.displayTitle)", systemImage: "note.text",
                             description: Text("Pull to refresh or post a shared note to this Space."))
                     } else {
                         ContentUnavailableView("No Notes Yet", systemImage: "note.text",
@@ -105,8 +100,10 @@ struct MemosFeedView: View {
         }
         .background(KubusColors.canvas(for: colorScheme))
         .refreshable { await store.sync() }
-        .task(id: ObjectIdentifier(store.feed)) { await store.feed.loadTags(using: store.facade) }
-        .navigationTitle(store.selectedSpace?.title ?? String(localized: "Personal"))
+        .task(id: ObjectIdentifier(store.feed)) {
+            await store.feed.loadTags(using: store.library.search, space: store.selectedSpace?.name ?? "")
+        }
+        .navigationTitle(store.selectedSpace?.displayTitle ?? String(localized: "Personal"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

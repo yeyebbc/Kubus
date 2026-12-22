@@ -7,6 +7,9 @@ import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.getOrThrow
+import io.github.slopcommunistcooperative.meowmos.data.model.getErrorMessage
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -160,7 +163,20 @@ class MemosV1CommentsTest {
     private fun body(request: HttpRequestData) =
         Json.parseToJsonElement((request.body as TextContent).text)
 
-    private class Wire(host: String, version: String?, respondWith: (HttpRequestData) -> Pair<Int, String>) {
+    @Test fun commentValidationUsesPlatformMessagesForReadingAndPosting() = runTest {
+        val strings = object : AppStrings by DefaultAppStrings {
+            override val unsupportedComments = "此版本不支持评论"
+            override val invalidCommentParent = "无效的笔记"
+        }
+        val wire = Wire("localized-comments", "dev", strings) { error("Unexpected request") }
+        for ((parent, message) in listOf("bad" to strings.invalidCommentParent, "memos/note" to strings.unsupportedComments)) {
+            assertEquals(message, wire.repository.listComments(parent, 1).getErrorMessage(strings))
+            assertEquals(message, wire.repository.createComment(parent, "reply", MemoVisibility.PRIVATE, null).getErrorMessage(strings))
+        }
+    }
+
+    private class Wire(host: String, version: String?, strings: AppStrings = DefaultAppStrings,
+                       respondWith: (HttpRequestData) -> Pair<Int, String>) {
         val requests = mutableListOf<HttpRequestData>()
         val repository: MemosV1Repository
 
@@ -183,7 +199,7 @@ class MemosV1CommentsTest {
             val api = MemosV1ApiClient(
                 createMemosHttpClient(engine, url, accessToken = null, enableCalVerPathRewrite = true)
             )
-            repository = MemosV1Repository(api, Account.MemosV1(MemosAccount(host = url, remoteIdentifier = "users/a")))
+            repository = MemosV1Repository(api, Account.MemosV1(MemosAccount(host = url, remoteIdentifier = "users/a")), strings)
         }
     }
 }

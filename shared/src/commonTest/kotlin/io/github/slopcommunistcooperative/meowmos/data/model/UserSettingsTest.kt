@@ -121,6 +121,10 @@ class UserSettingsTest {
             spacesConfirmedFromServer = false,
         )
         assertEquals("spaces/removed", offline.selectedSpace?.name)
+        assertEquals("removed", offline.selectedSpace?.displayTitle)
+        val remembered = MemoSpace("spaces/removed", "Remembered")
+        val cached = resolveHomeFeed(true, emptyList(), HomeFeedSelection.space(remembered.name), remembered, false)
+        assertEquals("Remembered", cached.selectedSpace?.displayTitle)
         assertTrue(offline.familyScope)
         assertFalse(offline.staleSpaceConfirmedRemoved)
 
@@ -135,6 +139,7 @@ class UserSettingsTest {
         assertEquals(family, confirmedWithFallback.selectedSpace)
         assertTrue(confirmedWithFallback.familyScope)
         assertTrue(confirmedWithFallback.staleSpaceConfirmedRemoved)
+        assertEquals(HomeFeedSelection.space(family.name), confirmedWithFallback.fallbackSelection)
 
         // Server confirmed removal with no Spaces left -> fall back to Personal.
         val confirmedNoSpaces = resolveHomeFeed(
@@ -147,6 +152,7 @@ class UserSettingsTest {
         assertNull(confirmedNoSpaces.selectedSpace)
         assertFalse(confirmedNoSpaces.familyScope)
         assertTrue(confirmedNoSpaces.staleSpaceConfirmedRemoved)
+        assertEquals(HomeFeedSelection.Personal, confirmedNoSpaces.fallbackSelection)
     }
 
     @Test

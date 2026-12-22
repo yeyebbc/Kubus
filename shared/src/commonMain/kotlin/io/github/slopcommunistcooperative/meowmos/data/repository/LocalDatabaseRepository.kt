@@ -64,11 +64,12 @@ class LocalDatabaseRepository(
         deferPush: Boolean,
         location: MemoLocation?,
         space: String?,
+        draftIdentifier: String?,
     ): ApiResult<MemoEntity> {
         return try {
             val now = Clock.System.now()
             val memo = MemoEntity(
-                identifier = Uuid.random().toString(),
+                identifier = draftIdentifier ?: Uuid.random().toString(),
                 accountKey = accountKey,
                 content = content,
                 location = location,
@@ -99,6 +100,7 @@ class LocalDatabaseRepository(
         location: MemoLocationChange?,
         space: String?,
         appendResources: Boolean,
+        original: MemoEntity?,
     ): ApiResult<MemoEntity> {
         return try {
             val existingMemo = memoDao.getMemoById(identifier, accountKey)
@@ -115,7 +117,8 @@ class LocalDatabaseRepository(
                 needsSync = false,
                 isDeleted = false
             )
-            val saved = checkNotNull(memoDao.saveMemoWithResources(updatedMemo, resources, appendResources))
+            val saved = memoDao.saveMemoWithResources(updatedMemo, resources, appendResources, existingMemo.lastModified, original)
+                ?: return ApiResult.Failure.Error(409, strings.memoChanged)
             saved.removed.forEach { runCatching { deleteLocalFile(it) } }
             ApiResult.Success(saved.memo)
         } catch (e: Exception) {

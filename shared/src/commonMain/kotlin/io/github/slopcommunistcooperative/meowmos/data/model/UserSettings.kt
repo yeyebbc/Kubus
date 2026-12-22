@@ -30,7 +30,10 @@ data class ResolvedHomeFeed(
     val selectedSpace: MemoSpace?,
     val familyScope: Boolean,
     val staleSpaceConfirmedRemoved: Boolean = false,
-)
+) {
+    val fallbackSelection: HomeFeedSelection
+        get() = selectedSpace?.let { HomeFeedSelection.space(it.name) } ?: HomeFeedSelection.Personal
+}
 
 /**
  * Resolves the active home feed scope from persisted [selection], [availableSpaces], and
@@ -58,7 +61,9 @@ fun resolveHomeFeed(
                     ResolvedHomeFeed(selectedSpace = null, familyScope = false, staleSpaceConfirmedRemoved = true)
                 } else {
                     // Offline or before first refresh: keep placeholder Space so Room cache can still load.
-                    val placeholder = selection.spaceName?.takeIf { it.isNotBlank() }?.let { MemoSpace(it, "") }
+                    val placeholder = selection.spaceName?.takeIf { it.isNotBlank() }?.let { name ->
+                        lastMemoSpace?.takeIf { it.name == name } ?: MemoSpace(name, "")
+                    }
                     ResolvedHomeFeed(selectedSpace = placeholder, familyScope = placeholder != null)
                 }
             }
@@ -73,7 +78,7 @@ fun resolveHomeFeed(
             when {
                 match != null -> ResolvedHomeFeed(selectedSpace = match, familyScope = true)
                 !spacesConfirmedFromServer && !selection.spaceName.isNullOrBlank() -> ResolvedHomeFeed(
-                    selectedSpace = MemoSpace(selection.spaceName, ""),
+                    selectedSpace = lastMemoSpace?.takeIf { it.name == selection.spaceName } ?: MemoSpace(selection.spaceName, ""),
                     familyScope = true,
                 )
                 else -> {

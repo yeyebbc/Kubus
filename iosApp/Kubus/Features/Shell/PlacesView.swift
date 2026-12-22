@@ -76,8 +76,7 @@ struct PlacesView: View {
     }
 
     private var places: [LocatedMemo] {
-        var items = store.libraryItems.compactMap(LocatedMemo.init)
-            .sorted { $0.entry.epochMillis > $1.entry.epochMillis }
+        var items = store.library.places
         // Archived notes are outside the active library.
         if let focus, !items.contains(where: { $0.id == focus.id }) {
             items.insert(focus, at: 0)

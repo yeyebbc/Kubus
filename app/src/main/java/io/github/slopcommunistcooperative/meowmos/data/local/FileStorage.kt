@@ -102,6 +102,6 @@ class FileStorage @Inject constructor(
     }
 
     override fun deleteAccountFiles(accountKey: String) {
-        accountDir(accountKey).deleteRecursively()
+        check(accountDir(accountKey).deleteRecursively()) { "Could not remove account files" }
     }
 }

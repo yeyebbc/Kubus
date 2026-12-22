@@ -50,7 +50,7 @@ interface MemoDao {
     @Upsert
     suspend fun insertMemo(memo: MemoEntity)
 
-    // Imports must never replace a row, including an identifier owned by another account.
+    // Imports and draft submissions must never replace an existing row.
     @Insert
     suspend fun insertImportedMemo(memo: MemoEntity)
 
@@ -80,16 +80,27 @@ interface MemoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertResource(resource: ResourceEntity)
 
-    /** A null result means the caller must re-read a concurrent edit. Files are removed only after commit. */
+    /** A null result is a conflict. Never retry an editor snapshot against a newer revision. */
     @Transaction
     suspend fun saveMemoWithResources(
         memo: MemoEntity,
         resources: List<ResourceEntity>?,
         append: Boolean,
         expectedLastModified: Instant? = null,
+        original: MemoEntity? = null,
     ): SavedMemo? {
-        if (expectedLastModified == null) {
+        if (original != null) {
+            val current = getMemoById(memo.identifier, memo.accountKey) ?: return null
+            // Servers may give two different versions the same timestamp.
+            if (original.identifier != current.identifier || original.accountKey != current.accountKey ||
+                (expectedLastModified != null && current.lastModified != expectedLastModified) ||
+                current.isDeleted || current.lastModified.toEpochMilliseconds() != original.lastModified.toEpochMilliseconds() ||
+                current.content != original.content || current.visibility != original.visibility ||
+                current.space != original.space || current.archived != original.archived
+            ) return null
             insertMemo(memo)
+        } else if (expectedLastModified == null) {
+            insertImportedMemo(memo)
         } else if (!insertMemoIfUnchanged(memo, expectedLastModified)) {
             return null
         }

@@ -2,6 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.data.local.entity
 
 import androidx.room.Embedded
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.Index
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
@@ -48,8 +49,8 @@ data class SpaceMemoEntity(
     val conflictRemotePinned: Boolean? = null,
     val syncError: String? = null,
 ) {
-    val parsedResources: List<Resource>
-        get() = decodeSpaceResources(resourcesJson)
+    @delegate:Ignore
+    val parsedResources: List<Resource> by lazy { decodeSpaceResources(resourcesJson) }
 
     val parsedConflictVisibility: MemoVisibility?
         get() = conflictRemoteVisibility?.let { name ->

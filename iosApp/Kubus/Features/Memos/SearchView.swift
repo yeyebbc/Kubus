@@ -166,7 +166,7 @@ struct SearchView: View {
             if !term.isEmpty { try await Task.sleep(for: .milliseconds(140)) }
             var memos: [SpaceFeedItem] = []
             if filter?.searchesAttachments != true {
-                let index = filter == .archived ? store.archiveSearch : store.memoSearch
+                let index = filter == .archived ? store.archiveSearch : store.library.search
                 let positions = try await index.matchingIndices(
                     query: term, textOnly: filter == .text, placesOnly: filter == .places
                 )
@@ -175,7 +175,7 @@ struct SearchView: View {
                     let archived = store.archivedMemos
                     memos = positions.map { .own(archived[$0.intValue]) }
                 } else {
-                    let library = store.libraryItems
+                    let library = store.library.items
                     memos = positions.map { library[$0.intValue] }
                 }
             }

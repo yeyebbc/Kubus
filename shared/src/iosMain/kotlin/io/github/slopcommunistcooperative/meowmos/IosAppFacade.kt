@@ -28,18 +28,20 @@ import io.github.slopcommunistcooperative.meowmos.data.platform.localized
 import io.github.slopcommunistcooperative.meowmos.data.service.normalizeMemosHost
 import io.github.slopcommunistcooperative.meowmos.data.repository.HunkChoice
 import io.github.slopcommunistcooperative.meowmos.data.repository.resolveDraftResources
+import io.github.slopcommunistcooperative.meowmos.data.repository.isDraftPhoto
 import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Repository
 import io.github.slopcommunistcooperative.meowmos.data.repository.SpaceMemoConflictMerger
 import io.github.slopcommunistcooperative.meowmos.data.repository.SyncingRepository
 import io.github.slopcommunistcooperative.meowmos.data.repository.ThreeWayMergeResult
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
+import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoSpaceCache
 import io.github.slopcommunistcooperative.meowmos.ext.updateUserSettings
 import io.github.slopcommunistcooperative.meowmos.util.MarkdownChecklist
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
-import io.github.slopcommunistcooperative.meowmos.util.MemoTagIndex
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,7 +51,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.withContext
+
+data class IosDraftState(val submitted: Boolean, val unavailablePhotos: List<String>)
 
 data class IosSimpleResult(
     val success: Boolean,
@@ -102,7 +105,10 @@ class IosAppFacade(
         onSyncStatus: (SyncStatus) -> Unit,
     ): KubusFlowHandle {
         val job = SupervisorJob()
-        val scope = CoroutineScope(job + Dispatchers.Main)
+        val handler = CoroutineExceptionHandler { _, error ->
+            graph.logger.e("IosAppFacade", "Observation stopped", error)
+        }
+        val scope = CoroutineScope(job + Dispatchers.Main + handler)
         graph.accountService.accounts.onEach { onAccounts(it) }.launchIn(scope)
         graph.accountService.currentAccount.onEach { onCurrentAccount(it) }.launchIn(scope)
         graph.memoService.memos.onEach { onMemos(it) }.launchIn(scope)
@@ -218,6 +224,7 @@ class IosAppFacade(
         }
     }
 
+    @Throws(Exception::class)
     suspend fun switchAccount(accountKey: String) {
         graph.accountService.switchAccount(accountKey)
     }
@@ -230,13 +237,13 @@ class IosAppFacade(
     suspend fun retryAccountCleanup(): IosSimpleResult =
         IosSimpleResult(graph.accountService.retryAccountCleanup())
 
-    suspend fun sync(force: Boolean): IosSimpleResult {
-        val result = graph.memoService.sync(force)
-        return when (result) {
-            is ApiResult.Success -> IosSimpleResult(true)
-            else -> IosSimpleResult(false, result.getErrorMessage(strings))
-        }
-    }
+    @Throws(Exception::class)
+    suspend fun sync(force: Boolean): IosSimpleResult = graph.memoService.sync(force).syncResult()
+
+    private fun ApiResult<MemoService.SyncMode>.syncResult(): IosSimpleResult =
+        if (this is ApiResult.Success && data == MemoService.SyncMode.READ_ONLY) {
+            IosSimpleResult(false, localized("Server compatibility is unconfirmed. Read-only check passed. No changes were synced."))
+        } else simpleResult()
 
     @Throws(Exception::class)
     suspend fun listSpaces(): List<MemoSpace> {
@@ -248,18 +255,22 @@ class IosAppFacade(
         return spaces
     }
 
+    @Throws(Exception::class)
     suspend fun spacesForEditor(accountKey: String): List<MemoSpace>? =
         spaceCache.forEditor(accountKey)
 
+    @Throws(Exception::class)
     suspend fun rememberedSpace(accountKey: String): MemoSpace? {
         val settings = graph.settingsDataStore.data.first()
         return settings.usersList.firstOrNull { it.accountKey == accountKey }?.settings?.lastMemoSpace
     }
 
+    @Throws(Exception::class)
     suspend fun rememberSpace(accountKey: String, space: MemoSpace?) {
         graph.settingsDataStore.updateUserSettings(accountKey) { it.copy(lastMemoSpace = space) }
     }
 
+    @Throws(Exception::class)
     suspend fun cachedSpaces(accountKey: String): List<MemoSpace> {
         val settings = graph.settingsDataStore.data.first()
         return settings.usersList.firstOrNull { it.accountKey == accountKey }?.settings?.cachedMemoSpaces.orEmpty()
@@ -273,7 +284,8 @@ class IosAppFacade(
     ): MemoSpace? {
         val settings = graph.settingsDataStore.data.first()
         val userSettings = settings.usersList.firstOrNull { it.accountKey == accountKey }?.settings
-        val effectiveSpaces = if (availableSpaces.isNotEmpty()) availableSpaces else userSettings?.cachedMemoSpaces.orEmpty()
+        val effectiveSpaces = if (spacesConfirmedFromServer || availableSpaces.isNotEmpty()) availableSpaces
+            else userSettings?.cachedMemoSpaces.orEmpty()
         val resolved = resolveHomeFeed(
             remoteAccount = true,
             availableSpaces = effectiveSpaces,
@@ -283,12 +295,13 @@ class IosAppFacade(
         )
         if (resolved.staleSpaceConfirmedRemoved) {
             graph.settingsDataStore.updateUserSettings(accountKey) {
-                it.copy(lastHomeFeed = HomeFeedSelection.Personal)
+                it.copy(lastHomeFeed = resolved.fallbackSelection)
             }
         }
         return resolved.selectedSpace
     }
 
+    @Throws(Exception::class)
     suspend fun saveHomeFeedSpace(accountKey: String, space: MemoSpace?) {
         val selection = space?.name?.takeIf { it.isNotBlank() }?.let { HomeFeedSelection.space(it) }
             ?: HomeFeedSelection.Personal
@@ -297,6 +310,7 @@ class IosAppFacade(
         }
     }
 
+    @Throws(Exception::class)
     suspend fun refreshCurrentUser() {
         (graph.memoService.getRepository() as? SyncingRepository)?.refreshCurrentUser()
     }
@@ -305,7 +319,7 @@ class IosAppFacade(
     suspend fun syncSpace(space: MemoSpace, accountKey: String): IosSimpleResult {
         val repo = graph.memoService.getRepository() as? SyncingRepository
         if (repo == null || repo.accountKey != accountKey) return IosSimpleResult(false, localized("Account changed."))
-        return repo.syncSpace(space).simpleResult()
+        return graph.memoService.syncSpace(repo, space).syncResult()
     }
 
     fun spaceMemoCapabilities(memo: SpaceMemoEntity, account: Account?): MemoCapabilities =
@@ -327,7 +341,7 @@ class IosAppFacade(
             return IosSimpleResult(false, strings.memoEditForbidden)
         }
         val content = MarkdownChecklist.toggle(current.content, offset) ?: return IosSimpleResult(false)
-        return repo.updateMemo(identifier = current.identifier, content = content).simpleResult()
+        return repo.updateMemo(identifier = current.identifier, content = content, original = current).simpleResult()
     }
 
     @Throws(Exception::class)
@@ -365,6 +379,19 @@ class IosAppFacade(
         resolveDraftResources(accountKey, ids) { graph.database.memoDao().getResourceById(it, accountKey) }
 
     @Throws(Exception::class)
+    suspend fun inspectDraft(accountKey: String, draftIdentifier: String?, resourceIdentifiers: List<String>): IosDraftState {
+        val dao = graph.database.memoDao()
+        if (draftIdentifier != null && dao.getMemoById(draftIdentifier, accountKey) != null) {
+            return IosDraftState(true, emptyList())
+        }
+        val missing = resourceIdentifiers.filter { id ->
+            val photo = dao.getResourceById(id, accountKey)
+            photo == null || !photo.isDraftPhoto || !graph.fileStorage.fileExists(PlatformUri(photo.localUri ?: photo.uri))
+        }
+        return IosDraftState(false, missing)
+    }
+
+    @Throws(Exception::class)
     suspend fun discardDraftResources(accountKey: String, resourceIdentifiers: List<String>) {
         val repo = graph.memoService.getRepository()
         check(repo.accountKey == accountKey) { localized("Account changed.") }
@@ -378,6 +405,7 @@ class IosAppFacade(
     @Throws(Exception::class)
     suspend fun createMemo(
         accountKey: String,
+        draftIdentifier: String,
         content: String,
         visibility: MemoVisibility,
         spaceName: String?,
@@ -389,6 +417,7 @@ class IosAppFacade(
         val attached = draftResources(accountKey, resourceIdentifiers)
             ?: return IosSimpleResult(false, strings.resourceNotFound)
         val res = repo.createMemo(
+            draftIdentifier = draftIdentifier,
             content = content,
             visibility = visibility,
             resources = attached,
@@ -406,7 +435,7 @@ class IosAppFacade(
     suspend fun updateMemo(
         accountKey: String,
         resourceIdentifiers: List<String>,
-        identifier: String,
+        original: MemoEntity,
         content: String?,
         visibility: MemoVisibility?,
         pinned: Boolean?,
@@ -419,7 +448,8 @@ class IosAppFacade(
         val additions = draftResources(accountKey, resourceIdentifiers)
             ?: return IosSimpleResult(false, strings.resourceNotFound)
         val res = repo.updateMemo(
-            identifier = identifier,
+            identifier = original.identifier,
+            original = original,
             resources = additions.ifEmpty { null },
             appendResources = true,
             content = content,
@@ -460,6 +490,7 @@ class IosAppFacade(
         return IosCommentsResult(items, next)
     }
 
+    @Throws(Exception::class)
     suspend fun createComment(
         parentRemoteId: String,
         content: String,
@@ -476,7 +507,7 @@ class IosAppFacade(
 
     @Throws(Exception::class)
     suspend fun listResources(): List<ResourceEntity> =
-        graph.memoService.getRepository().listResources().getOrThrow()
+        graph.memoService.getRepository().listResources().getOrThrow().filterNot { it.isDraftPhoto }
 
     @Throws(Exception::class)
     suspend fun createResourceFromFile(
@@ -495,10 +526,6 @@ class IosAppFacade(
         )
         return (res as? ApiResult.Success)?.data
     }
-
-    @Throws(Exception::class)
-    suspend fun tagIndex(contents: Map<String, String>): MemoTagIndex =
-        withContext(Dispatchers.Default) { MemoTagIndex(contents) }
 
     fun previewContent(markdown: String): IosMemoPreview {
         val (text, truncated) = extractPreviewContent(markdown)

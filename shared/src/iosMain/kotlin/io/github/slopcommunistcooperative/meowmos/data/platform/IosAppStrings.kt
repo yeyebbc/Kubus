@@ -14,6 +14,9 @@ object IosAppStrings : AppStrings {
     override val memoNotFound = localized(DefaultAppStrings.memoNotFound)
     override val memoEditForbidden = localized(DefaultAppStrings.memoEditForbidden) + " (403)"
     override val memoChanged = localized(DefaultAppStrings.memoChanged) + " (409)"
+    override val unsupportedComments = localized(DefaultAppStrings.unsupportedComments)
+    override val invalidCommentParent = localized(DefaultAppStrings.invalidCommentParent)
+    override val invalidParameter = localized(DefaultAppStrings.invalidParameter)
     override val spaceCacheUnavailable = localized(DefaultAppStrings.spaceCacheUnavailable)
     override val resourceNotFound = localized(DefaultAppStrings.resourceNotFound)
     override val invalidDownloadedFile = localized(DefaultAppStrings.invalidDownloadedFile)

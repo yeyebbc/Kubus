@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="account_cleanup_pending">部分帳號資料仍在此裝置上</string>
+    <string name="account_cleanup_retry_message">下次開啟 Kubus 時會自動重新清理，也可以現在重試。</string>
     <string name="app_name">Kubus</string>
     <string name="search">搜尋</string>
     <string name="back">返回</string>

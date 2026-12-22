@@ -27,6 +27,8 @@ import io.github.slopcommunistcooperative.meowmos.data.model.User
 import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
 import io.github.slopcommunistcooperative.meowmos.data.model.mapSuccess
 import io.github.slopcommunistcooperative.meowmos.data.model.onSuccess
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.PlatformLock
 import io.github.slopcommunistcooperative.meowmos.data.platform.withPlatformLock
 import kotlinx.coroutines.async
@@ -46,6 +48,7 @@ private val COMMENT_PARENT_NAME = Regex("memos/[A-Za-z0-9_-]+")
 class MemosV1Repository(
     private val memosApi: MemosV1Api,
     private val account: Account.MemosV1,
+    private val strings: AppStrings = DefaultAppStrings,
 ) : RemoteRepository() {
     private val remoteUserIdentifier = account.info.remoteIdentifier
     override val accountKey = account.accountKey()
@@ -75,7 +78,7 @@ class MemosV1Repository(
                     else -> null
                 }
                 if (route == null) {
-                    ApiResult.Failure.Exception(IllegalStateException("Unsupported Memos comments API version"))
+                    ApiResult.exception(IllegalStateException(strings.unsupportedComments))
                 } else {
                     ApiResult.Success(route).also { cachedCommentRoute = it }
                 }
@@ -205,7 +208,7 @@ class MemosV1Repository(
     ): ApiResult<Pair<List<Memo>, String?>> {
         val parentName = getName(parent)
         if (!COMMENT_PARENT_NAME.matches(parentName)) {
-            return ApiResult.Failure.Exception(IllegalArgumentException("Invalid Memos comment parent"))
+            return ApiResult.exception(IllegalArgumentException(strings.invalidCommentParent))
         }
         return withCommentRoute { route ->
             val response = when (route) {
@@ -224,7 +227,7 @@ class MemosV1Repository(
     ): ApiResult<Memo> {
         val parentName = getName(parent)
         if (!COMMENT_PARENT_NAME.matches(parentName)) {
-            return ApiResult.Failure.Exception(IllegalArgumentException("Invalid Memos comment parent"))
+            return ApiResult.exception(IllegalArgumentException(strings.invalidCommentParent))
         }
         return withCommentRoute { route ->
             val request = MemosV1CreateMemoRequest(

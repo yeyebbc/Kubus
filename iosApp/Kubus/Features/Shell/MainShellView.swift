@@ -79,16 +79,14 @@ struct MainShellView: View {
     }
 
     private var library: some View {
-        let items = store.libraryItems
-        let counts = Dictionary(grouping: items, by: { $0.spaceName }).mapValues(\.count)
-        let places = items.compactMap(LocatedMemo.init)
+        let groups = store.library.bySpace
         return List {
             Section {
                 Button { path.append(.insights) } label: {
                     InsightsPreview(store: store)
                 }
                 Button { path.append(.places) } label: {
-                    PlacesPreview(places: places)
+                    PlacesPreview(places: store.library.places)
                 }
             }
             .buttonStyle(.plain)
@@ -97,9 +95,9 @@ struct MainShellView: View {
             .listRowSeparator(.hidden)
 
             Section("Spaces") {
-                spaceRow(nil, count: counts["", default: 0])
+                spaceRow(nil, count: groups[""]?.count ?? 0)
                 ForEach(store.spaces, id: \.name) { space in
-                    spaceRow(space, count: counts[space.name, default: 0])
+                    spaceRow(space, count: groups[space.name]?.count ?? 0)
                 }
                 if store.spacesRefresh.failed {
                     RetryRow(message: "Couldn’t load spaces.", refresh: store.spacesRefresh) {
@@ -133,7 +131,7 @@ struct MainShellView: View {
         } label: {
             HStack {
                 Label {
-                    Text(space?.title ?? String(localized: "Personal"))
+                    Text(space?.displayTitle ?? String(localized: "Personal"))
                         .foregroundStyle(.primary)
                 } icon: {
                     Image(systemName: space == nil ? "person.fill" : "person.2.fill")

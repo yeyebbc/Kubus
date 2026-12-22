@@ -11,6 +11,42 @@ final class MemoDraftTests: XCTestCase {
         try MemoDraft.remove(directory)
     }
 
+    func testCreationIDSurvivesRecoveryAndOldDraftsRemainReadable() throws {
+        let url = directory.appending(path: "post.json")
+        try draft.write(url)
+        XCTAssertNil(try MemoDraft.read(url)?.creationID)
+        var pending = draft
+        pending.creationID = UUID().uuidString
+        try pending.write(url)
+        XCTAssertEqual(try MemoDraft.read(url)?.creationID, pending.creationID)
+        XCTAssertFalse(pending.matchesSavedEdit(content: "Note", visibility: "PRIVATE", attached: ["a"]))
+    }
+
+    func testRestoredEditRequiresMatchingTextVisibilityAndAllPhotosToCountAsSaved() {
+        let edit = MemoDraft(content: "Edited", visibility: "PRIVATE", photos: draft.photos, originalContent: "Note")
+        XCTAssertTrue(edit.matchesSavedEdit(content: "Edited", visibility: "PRIVATE", attached: ["old", "a"]))
+        XCTAssertFalse(edit.matchesSavedEdit(content: "Edited", visibility: "PRIVATE", attached: ["old"]))
+        XCTAssertFalse(edit.matchesSavedEdit(content: "Edited", visibility: "PUBLIC", attached: ["a"]))
+        XCTAssertFalse(edit.matchesSavedEdit(content: "Other", visibility: "PRIVATE", attached: ["a"]))
+    }
+
+    func testDraftDetectsVisibilityAndSpaceChangesEvenWithSameTextAndTime() throws {
+        let base = MemoDraft.Revision(visibility: "PUBLIC", space: "", modified: 1)
+        let legacy = MemoDraft(content: "Edited", visibility: "PUBLIC", photos: [], originalContent: "Note")
+        XCTAssertTrue(legacy.conflicts(with: "Note", revision: base))
+        var saved = legacy
+        saved.revision = base
+        let file = directory.appending(path: "edit.json")
+        try saved.write(file)
+        let restored = try XCTUnwrap(MemoDraft.read(file))
+        XCTAssertFalse(restored.conflicts(with: "Note", revision: base))
+        XCTAssertTrue(restored.conflicts(with: "New text", revision: base))
+        XCTAssertTrue(restored.conflicts(with: "Note", revision: .init(visibility: "PRIVATE", space: "", modified: 1)))
+        XCTAssertTrue(restored.conflicts(with: "Note", revision: .init(visibility: "PUBLIC", space: "spaces/a", modified: 1)))
+        XCTAssertTrue(restored.conflicts(with: "Note", revision: .init(visibility: "PUBLIC", space: "", modified: 2)))
+        XCTAssertFalse(draft.conflicts(with: nil, revision: nil))
+    }
+
     func testCanRetryAReadWithoutReplacingTheOriginal() throws {
         let file = directory.appending(path: "note.json")
         XCTAssertNil(try MemoDraft.read(file))

@@ -180,7 +180,10 @@
 "Memo changed since this draft was saved" = "保存草稿后，原笔记有更新";
 "Review Draft" = "查看草稿";
 "Discard Draft" = "丢弃草稿";
-"Review the draft before saving. Saving will replace the current memo text." = "请先检查草稿。保存后，草稿将覆盖当前笔记正文。";
+"Open Personal Draft?" = "打开个人草稿？";
+"Open Privately" = "以私密方式打开";
+"This space is no longer available. You have a personal draft. Opening it will set its visibility to Private." = "此空间已不可用。你有一份个人草稿，打开后将设为私密。";
+"The current visibility has been kept. Review the draft before replacing the memo text." = "已保留笔记当前的可见性。保存将覆盖正文，请先检查草稿。";
 "Could not save the draft. Check available storage and try again." = "无法保存草稿，请检查可用存储空间后重试。";
 "Memo saved. Could not clear the draft." = "笔记已保存，但未能清除草稿。";
 "Could not read this photo. Choose another image." = "无法读取这张照片，请选择其他图片。";
@@ -215,6 +218,9 @@
 "Unsupported Memos server version." = "不支持此 Memos 服务器版本。";
 "Sign in failed." = "登录失败。";
 "Unable to post comment. Check your connection." = "评论发布失败，请检查网络连接。";
+"Comments aren’t available for this Memos version." = "当前 Memos 版本暂不支持评论。";
+"Couldn’t identify the memo. Reopen it and try again." = "无法识别要评论的笔记，请重新打开笔记后再试。";
+"Invalid request. Check the memo and try again." = "请求无效，请检查笔记后重试。";
 "This Space memo was edited both on this device and on the server. Choose how to resolve each conflicting section." = "这条空间笔记在本机和服务器上都有改动。请逐段选择要保留的内容。";
 "Conflict %lld" = "冲突 %lld";
 "Choice" = "选择要保留的内容";
@@ -257,3 +263,12 @@
 "Could not save attachment." = "无法保存附件。";
 "Could not read attachment." = "无法读取附件。";
 "Couldn’t open app storage." = "无法打开应用存储目录。";
+"Server compatibility is unconfirmed. Read-only check passed. No changes were synced." = "服务器版本兼容性尚未确认。只读检查通过，未同步任何修改。";
+"Couldn’t switch accounts. Try again." = "切换账号失败，请重试。";
+"Couldn’t remember the selected space." = "无法记住所选空间。";
+"Memo saved. Couldn’t remember the selected space." = "笔记已保存，但无法记住所选空间。";
+"Remove Unavailable Photos" = "移除不可用的照片";
+"This attachment is unavailable." = "此附件不可用。";
+"Couldn’t download the attachment." = "无法下载附件。";
+"Couldn’t prepare the file for sharing. Check available storage." = "无法准备共享文件，请检查可用存储空间。";
+"Could not remove attachment." = "无法删除附件。";

@@ -19,6 +19,12 @@ class DraftResourcesTest {
         assertEquals(emptyList(), resolveDraftResources("one", emptyList()) { error("Unexpected lookup") })
     }
 
+    @Test fun onlyUnclaimedLocalPhotosAreDrafts() {
+        assertEquals(true, photo.isDraftPhoto)
+        assertEquals(false, photo.copy(memoId = "local").isDraftPhoto)
+        assertEquals(false, photo.copy(remoteId = "resources/1").isDraftPhoto)
+    }
+
     @Test fun refusesPartialOrAlreadyClaimedSelections() {
         assertNull(resolveDraftResources("one", listOf("a", "missing")) { if (it == "a") photo else null })
         assertNull(resolveDraftResources("two", listOf("a")) { photo })

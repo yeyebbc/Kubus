@@ -11,7 +11,9 @@ enum class MemoVisibility {
 }
 
 @Serializable
-data class MemoSpace(val name: String, val title: String)
+data class MemoSpace(val name: String, val title: String) {
+    val displayTitle: String get() = title.ifBlank { name.removePrefix("spaces/").ifBlank { name } }
+}
 
 data class Memo(
     override val remoteId: String,

@@ -220,8 +220,7 @@ class MemosViewModel @Inject constructor(
                     spacesConfirmedFromServer = true,
                 )
                 if (resolved.staleSpaceConfirmedRemoved) {
-                    val fallback = resolved.selectedSpace?.let { HomeFeedSelection.space(it.name) }
-                        ?: HomeFeedSelection.Personal
+                    val fallback = resolved.fallbackSelection
                     _homeFeedState.value = updated.copy(selection = fallback)
                     try {
                         settingsDataStore.updateUserSettings(accountKey) { it.copy(lastHomeFeed = fallback) }
@@ -245,7 +244,7 @@ class MemosViewModel @Inject constructor(
         _spaceTimeline.value = request
         val syncingRepo = memoService.getRepository() as? SyncingRepository
         val response: ApiResult<List<Memo>> = if (syncingRepo != null) {
-            when (val synced = syncingRepo.syncSpace(space)) {
+            when (val synced = memoService.syncSpace(syncingRepo, space)) {
                 is ApiResult.Success -> ApiResult.Success(
                     _cachedSpaceEntities.value.filter { it.accountKey == accountKey && it.space == space.name }.map { it.toMemo() }
                 )
@@ -518,12 +517,9 @@ class MemosViewModel @Inject constructor(
     }
 
     private suspend fun syncMemosAutomatically() {
-        val compatibility = accountService.checkCurrentAccountSyncCompatibility(isAutomatic = true)
-        if (compatibility !is AccountService.SyncCompatibility.Allowed) return
-
         val syncResult = memoService.sync(false)
         if (syncResult is ApiResult.Success) {
-            widgetRefresher.refresh()
+            if (syncResult.data == MemoService.SyncMode.FULL) widgetRefresher.refresh()
         } else if (!syncResult.isAccessTokenInvalidFailure()) {
             _errorMessage.value = syncResult.getErrorMessage()
         }
@@ -563,7 +559,7 @@ class MemosViewModel @Inject constructor(
         ManualSyncResult.Completed
     }
 
-    private fun ApiResult<Unit>.isAccessTokenInvalidFailure(): Boolean {
+    private fun ApiResult<*>.isAccessTokenInvalidFailure(): Boolean {
         return this is ApiResult.Failure.Exception && this.throwable == KubusException.accessTokenInvalid
     }
 

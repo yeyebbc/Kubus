@@ -141,18 +141,25 @@ final class KubusAttachmentLoader {
 
     /// A preview and its share file use the same original bytes, including HEIC and animated images.
     fileprivate func preview(for item: KubusAttachmentItem, session: AttachmentSession) async -> AttachmentPreview {
-        guard let url = resolveURL(for: item, activeHost: session.host) else { return AttachmentPreview() }
+        guard let url = resolveURL(for: item, activeHost: session.host) else {
+            return AttachmentPreview(failure: "This attachment is unavailable.")
+        }
         if url.isFileURL {
+            guard FileManager.default.isReadableFile(atPath: url.path) else {
+                return AttachmentPreview(failure: "This attachment is unavailable.")
+            }
             let image = item.isImage ? await loadImage(for: item, session: session) : nil
             return AttachmentPreview(image: image, file: url)
         }
-        guard let data = await loadData(for: item, session: session), !Task.isCancelled else { return AttachmentPreview() }
+        guard let data = await loadData(for: item, session: session), !Task.isCancelled else {
+            return AttachmentPreview(failure: "Couldn’t download the attachment.")
+        }
         let image = item.isImage ? UIImage(data: data) : nil
         do {
             let file = try AttachmentFile.writeTemporaryCopy(data, named: item.filename)
             return AttachmentPreview(image: image, file: file, temporary: true)
         } catch {
-            return AttachmentPreview(image: image)
+            return AttachmentPreview(image: image, failure: "Couldn’t prepare the file for sharing. Check available storage.")
         }
     }
 }
@@ -161,6 +168,7 @@ private struct AttachmentPreview {
     var image: UIImage?
     var file: URL?
     var temporary = false
+    var failure: LocalizedStringKey?
 
     func removeTemporaryFile() {
         if temporary, let file { try? FileManager.default.removeItem(at: file) }
@@ -323,6 +331,11 @@ struct AttachmentLightboxView: View {
     let session: AttachmentSession
 
     @State private var preview = AttachmentPreview()
+    private struct Request: Equatable {
+        let item: KubusAttachmentItem
+        let attempt: Int
+    }
+    @State private var attempt = 0
     private var loadedImage: UIImage? { preview.image }
     private var shareFileURL: URL? { preview.file }
     @State private var isLoading: Bool = true
@@ -468,7 +481,23 @@ struct AttachmentLightboxView: View {
             .padding(.horizontal, KubusSpacing.lg)
             .padding(.top, KubusSpacing.sm)
         }
-        .task(id: item) {
+        .safeAreaInset(edge: .bottom) {
+            if let failure = preview.failure, !isLoading {
+                VStack(spacing: KubusSpacing.sm) {
+                    Text(failure)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white)
+                    Button("Retry") { attempt += 1 }
+                        .buttonStyle(.borderedProminent)
+                        .tint(KubusColors.neonLime)
+                        .foregroundStyle(KubusColors.onNeonLime)
+                        .controlSize(.large)
+                }
+                .padding()
+            }
+        }
+        .task(id: Request(item: item, attempt: attempt)) {
             preview.removeTemporaryFile()
             preview = AttachmentPreview()
             isLoading = true

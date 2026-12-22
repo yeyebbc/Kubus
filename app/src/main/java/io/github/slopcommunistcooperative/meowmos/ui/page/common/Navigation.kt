@@ -10,6 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import io.github.slopcommunistcooperative.meowmos.R
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +99,20 @@ fun Navigation(dynamicColor: Boolean) {
 private fun KubusNavigation() {
     val navController = rememberNavController()
     val userStateViewModel = LocalUserState.current
+    val cleanupPending by userStateViewModel.cleanupPending.collectAsStateWithLifecycle()
+    if (cleanupPending) {
+        KubusAlertDialog(
+            onDismissRequest = userStateViewModel::dismissCleanupNotice,
+            title = { Text(stringResource(R.string.account_cleanup_pending)) },
+            text = { Text(stringResource(R.string.account_cleanup_retry_message)) },
+            confirmButton = {
+                TextButton(onClick = userStateViewModel::retryCleanup) { Text(stringResource(R.string.retry)) }
+            },
+            dismissButton = {
+                TextButton(onClick = userStateViewModel::dismissCleanupNotice) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
     val memosViewModel = LocalMemos.current
     val context = LocalContext.current
     val discussion = remember(context) {

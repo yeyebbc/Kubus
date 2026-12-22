@@ -25,6 +25,31 @@ class MarkdownTest {
     }
 
     @Test
+    fun implicitAncestorsMatchWithoutAppearingInThePicker() {
+        val index = MemoTagIndex(mapOf(
+            "one" to "#a/b/c #a/b/d #a/b/c",
+            "two" to "#a/b #a/b/e",
+            "three" to "#A/b/c #aa/b/c",
+        ))
+        assertFalse("a" in index.tags)
+        assertEquals(setOf("one", "two"), index.matchingIds("a"))
+        assertEquals(setOf("one", "two"), index.matchingIds("a/b"))
+        assertEquals(setOf("one"), index.matchingIds("a/b/c"))
+        assertTrue(index.matchingIds("a/").isEmpty())
+    }
+
+    @Test
+    fun deepTagMatchesEveryPrefixWithoutListingImplicitParents() {
+        val parts = List(64) { "level$it" }
+        val tag = parts.joinToString("/")
+        val index = MemoTagIndex(mapOf("one" to "#$tag"))
+        assertEquals(listOf(tag), index.tags)
+        for (depth in 1..parts.size) {
+            assertEquals(setOf("one"), index.matchingIds(parts.take(depth).joinToString("/")))
+        }
+    }
+
+    @Test
     fun hasCustomTag_matchesExactTagsAndDescendants() {
         assertTrue(hasCustomTag("A note with #foo and #other", "foo"))
         assertTrue(hasCustomTag("#foo/bar", "foo"))

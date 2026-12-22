@@ -180,7 +180,10 @@
 "Memo changed since this draft was saved" = "Memo changed since this draft was saved";
 "Review Draft" = "Review Draft";
 "Discard Draft" = "Discard Draft";
-"Review the draft before saving. Saving will replace the current memo text." = "Review the draft before saving. Saving will replace the current memo text.";
+"Open Personal Draft?" = "Open Personal Draft?";
+"Open Privately" = "Open Privately";
+"This space is no longer available. You have a personal draft. Opening it will set its visibility to Private." = "This space is no longer available. You have a personal draft. Opening it will set its visibility to Private.";
+"The current visibility has been kept. Review the draft before replacing the memo text." = "The current visibility has been kept. Review the draft before replacing the memo text.";
 "Could not save the draft. Check available storage and try again." = "Could not save the draft. Check available storage and try again.";
 "Memo saved. Could not clear the draft." = "Memo saved. Could not clear the draft.";
 "Could not read this photo. Choose another image." = "Could not read this photo. Choose another image.";
@@ -212,6 +215,9 @@
 "Could not remove the draft photo." = "Could not remove the draft photo.";
 "Account changed." = "Account changed.";
 "Comments require a server connection" = "Comments require a server connection";
+"Comments aren’t available for this Memos version." = "Comments aren’t available for this Memos version.";
+"Couldn’t identify the memo. Reopen it and try again." = "Couldn’t identify the memo. Reopen it and try again.";
+"Invalid request. Check the memo and try again." = "Invalid request. Check the memo and try again.";
 "Unsupported Memos server version." = "Unsupported Memos server version.";
 "Sign in failed." = "Sign in failed.";
 "Unable to post comment. Check your connection." = "Unable to post comment. Check your connection.";
@@ -257,3 +263,12 @@
 "Could not save attachment." = "Could not save attachment.";
 "Could not read attachment." = "Could not read attachment.";
 "Couldn’t open app storage." = "Couldn’t open app storage.";
+"Server compatibility is unconfirmed. Read-only check passed. No changes were synced." = "Server compatibility is unconfirmed. Read-only check passed. No changes were synced.";
+"Couldn’t switch accounts. Try again." = "Couldn’t switch accounts. Try again.";
+"Couldn’t remember the selected space." = "Couldn’t remember the selected space.";
+"Memo saved. Couldn’t remember the selected space." = "Memo saved. Couldn’t remember the selected space.";
+"Remove Unavailable Photos" = "Remove Unavailable Photos";
+"This attachment is unavailable." = "This attachment is unavailable.";
+"Couldn’t download the attachment." = "Couldn’t download the attachment.";
+"Couldn’t prepare the file for sharing. Check available storage." = "Couldn’t prepare the file for sharing. Check available storage.";
+"Could not remove attachment." = "Could not remove attachment.";

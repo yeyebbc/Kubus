@@ -11,6 +11,9 @@ interface AppStrings {
     val memoNotFound: String
     val memoEditForbidden: String get() = "You cannot edit this memo."
     val memoChanged: String get() = "This memo changed. Reopen it before saving."
+    val unsupportedComments: String get() = "Comments aren’t available for this Memos version."
+    val invalidCommentParent: String get() = "Couldn’t identify the memo. Reopen it and try again."
+    val invalidParameter: String get() = "Invalid request. Check the memo and try again."
     val spaceCacheUnavailable: String get() = "Space cache unavailable"
     val resourceNotFound: String
     val invalidDownloadedFile: String

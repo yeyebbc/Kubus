@@ -136,11 +136,38 @@ fun hasCustomTag(markdownText: String, tag: String): Boolean = extractCustomTags
 private fun Set<String>.matchesTag(tag: String) = any { it == tag || it.startsWith("$tag/") }
 
 /** Parse one feed once, using the same Markdown and descendant rules as single-memo filters. */
-class MemoTagIndex(contents: Map<String, String>) {
-    private val byId = contents.mapValues { extractCustomTags(it.value) }
-    val tags: List<String> = byId.values.flatten().distinct()
+class MemoTagIndex internal constructor(contents: Sequence<Pair<String, String>>) {
+    constructor(contents: Map<String, String>) : this(contents.asSequence().map { it.toPair() })
 
-    fun matchingIds(tag: String): Set<String> = byId.filterValues { it.matchesTag(tag) }.keys
+    private class Node {
+        val children = mutableMapOf<String, Node>()
+        val ids = linkedSetOf<String>()
+    }
+
+    private val root = Node()
+    val tags: List<String>
+
+    init {
+        val explicit = linkedSetOf<String>()
+        for ((id, text) in contents) {
+            for (tag in extractCustomTags(text)) {
+                explicit.add(tag)
+                // Ancestors match descendants but only explicit tags belong in the picker.
+                var node = root
+                for (part in tag.split('/')) {
+                    node = node.children.getOrPut(part) { Node() }
+                    node.ids.add(id)
+                }
+            }
+        }
+        tags = explicit.toList()
+    }
+
+    fun matchingIds(tag: String): Set<String> {
+        var node = root
+        for (part in tag.split('/')) node = node.children[part] ?: return emptySet()
+        return node.ids
+    }
 }
 
 fun ASTNode.findNodeAtPosition(position: Int): ASTNode? {

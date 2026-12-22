@@ -15,6 +15,8 @@ import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
 import io.github.slopcommunistcooperative.meowmos.data.model.User
 
+internal val ResourceEntity.isDraftPhoto: Boolean get() = memoId == null && remoteId == null
+
 /** A draft can only claim its own unassigned files. Never silently post a partial selection. */
 internal inline fun resolveDraftResources(
     accountKey: String,
@@ -22,7 +24,7 @@ internal inline fun resolveDraftResources(
     lookup: (String) -> ResourceEntity?,
 ): List<ResourceEntity>? = ids.distinct().map { id ->
     lookup(id)?.takeIf {
-        it.accountKey == accountKey && it.identifier == id && it.memoId == null && it.remoteId == null
+        it.accountKey == accountKey && it.identifier == id && it.isDraftPhoto
     } ?: return null
 }
 
@@ -34,8 +36,8 @@ abstract class AbstractMemoRepository {
     abstract suspend fun listMemos(): ApiResult<List<MemoEntity>>
     abstract suspend fun listArchivedMemos(): ApiResult<List<MemoEntity>>
     abstract suspend fun getMemo(identifier: String): MemoEntity?
-    abstract suspend fun createMemo(content: String, visibility: MemoVisibility, resources: List<ResourceEntity>, tags: List<String>? = null, deferPush: Boolean = false, location: MemoLocation? = null, space: String? = null): ApiResult<MemoEntity>
-    abstract suspend fun updateMemo(identifier: String, content: String? = null, resources: List<ResourceEntity>? = null, visibility: MemoVisibility? = null, tags: List<String>? = null, pinned: Boolean? = null, deferPush: Boolean = false, location: MemoLocationChange? = null, space: String? = null, appendResources: Boolean = false): ApiResult<MemoEntity>
+    abstract suspend fun createMemo(content: String, visibility: MemoVisibility, resources: List<ResourceEntity>, tags: List<String>? = null, deferPush: Boolean = false, location: MemoLocation? = null, space: String? = null, draftIdentifier: String? = null): ApiResult<MemoEntity>
+    abstract suspend fun updateMemo(identifier: String, content: String? = null, resources: List<ResourceEntity>? = null, visibility: MemoVisibility? = null, tags: List<String>? = null, pinned: Boolean? = null, deferPush: Boolean = false, location: MemoLocationChange? = null, space: String? = null, appendResources: Boolean = false, original: MemoEntity? = null): ApiResult<MemoEntity>
     open suspend fun flushPendingPush(identifier: String) = Unit
     abstract suspend fun deleteMemo(identifier: String): ApiResult<Unit>
     abstract suspend fun archiveMemo(identifier: String): ApiResult<Unit>
@@ -59,5 +61,5 @@ abstract class AbstractMemoRepository {
         return ApiResult.Success(Unit)
     }
 
-    open fun close() = Unit
+    open suspend fun close() = Unit
 }

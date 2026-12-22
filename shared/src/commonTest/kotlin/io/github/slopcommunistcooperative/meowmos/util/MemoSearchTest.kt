@@ -6,6 +6,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEnt
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.time.Instant
@@ -28,6 +29,18 @@ class MemoSearchTest {
     @Test fun enabled_matchesCaseInsensitive_excludesDeletedAndActive() =
         assertEquals(listOf("1"), archivedSearchResults(list, "BATTERY", true).map { it.identifier })
 
+    @Test fun tagIndexIsScopedToTheFeedAndSeparatesAuthorIds() = runTest {
+        val own = memo("same", "#work/brief", archived = false).copy(space = "team")
+        val other = SpaceMemoEntity(
+            accountKey = "a", remoteId = "same", space = "team", content = "#work",
+            date = own.date, visibility = MemoVisibility.SPACE, pinned = false,
+        )
+        val library = MemoSearchIndex(listOf(own, memo("p", "#personal", archived = false)), listOf(other))
+        assertEquals(listOf("personal"), library.tagIndex("").tags)
+        assertEquals(setOf("own:same", "space:same"), library.tagIndex("team").matchingIds("work"))
+        assertTrue(library.tagIndex("missing").tags.isEmpty())
+    }
+
     @Test fun searchMatchesAuthorAndKeepsLibraryPositionsAcrossFilters() = runTest {
         val shared = SpaceMemoEntity(
             accountKey = "a", remoteId = "s", space = "family", creatorName = "Yale", content = "other",
@@ -39,6 +52,17 @@ class MemoSearchTest {
         assertEquals(listOf(4), index.matchingIndices("", false, true))
         assertEquals(listOf(4, 0, 1, 3), index.matchingIndices("", true, false))
         assertEquals(listOf(0, 3), index.matchingIndices("battery", false, false))
+    }
+
+    @Test fun spaceAttachmentCacheBelongsToOneRowVersion() {
+        val memo = SpaceMemoEntity(
+            accountKey = "a", remoteId = "s", space = "team", content = "note",
+            date = Instant.fromEpochMilliseconds(0), visibility = MemoVisibility.SPACE, pinned = false,
+            resourcesJson = """[{"remoteId":"r","filename":"note.png","dateEpochMilli":1,"uri":"file:///note.png"}]""",
+        )
+        assertEquals("note.png", memo.parsedResources.single().filename)
+        assertSame(memo.parsedResources, memo.parsedResources)
+        assertTrue(memo.copy(resourcesJson = "[]").parsedResources.isEmpty())
     }
 
     @Test fun repeatedQueriesOnLargeLibraryPreserveNewestFirstOrder() = runTest {

@@ -24,6 +24,21 @@ class MemoSearchIndex(
     private val own: List<MemoEntity>,
     private val others: List<SpaceMemoEntity>,
 ) {
+    /** Use the library snapshot directly instead of bridging every Markdown body through Swift. */
+    @Throws(Exception::class)
+    suspend fun tagIndex(space: String): MemoTagIndex = withContext(Dispatchers.Default) {
+        MemoTagIndex(sequence {
+            for (memo in own) {
+                ensureActive()
+                if (memo.space.orEmpty() == space) yield("own:${memo.identifier}" to memo.content)
+            }
+            for (memo in others) {
+                ensureActive()
+                if (memo.space == space) yield("space:${memo.remoteId}" to memo.content)
+            }
+        })
+    }
+
     private val newestFirst by lazy {
         (0 until own.size + others.size).sortedByDescending { i ->
             if (i < own.size) own[i].date else others[i - own.size].date

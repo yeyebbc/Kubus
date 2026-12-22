@@ -1,4 +1,6 @@
 <resources>
+    <string name="account_cleanup_pending">Account data remains on this device</string>
+    <string name="account_cleanup_retry_message">Kubus will retry cleanup the next time you open the app. You can also retry now.</string>
     <string name="app_name">Kubus</string>
     <string name="search">Search</string>
     <string name="back">Back</string>

@@ -59,7 +59,10 @@ struct MeView: View {
                 ForEach(store.accounts, id: \.self) { account in
                     let isCurrent = account.accountKey() == store.currentAccountKey
                     Button {
-                        Task { try? await store.facade.switchAccount(accountKey: account.accountKey()) }
+                        Task {
+                            do { try await store.facade.switchAccount(accountKey: account.accountKey()) }
+                            catch { store.errorBanner = String(localized: "Couldn’t switch accounts. Try again.") }
+                        }
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {

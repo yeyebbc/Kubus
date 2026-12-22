@@ -128,7 +128,7 @@ class AccountService(
         }
     }
 
-    private fun updateCurrentAccount(account: Account?) {
+    private suspend fun updateCurrentAccount(account: Account?) {
         repository.close()
         when (account) {
             null -> {
@@ -159,7 +159,7 @@ class AccountService(
             }
             is Account.MemosV1 -> {
                 val memosApi = createMemosV1Api(account.info.host, account.info.accessToken)
-                val remote = MemosV1Repository(memosApi, account)
+                val remote = MemosV1Repository(memosApi, account, strings)
                 this.repository = SyncingRepository(
                     database.memoDao(),
                     fileStorage,

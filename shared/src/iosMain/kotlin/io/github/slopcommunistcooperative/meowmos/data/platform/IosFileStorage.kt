@@ -75,7 +75,7 @@ class IosFileStorage(
     override fun deleteFile(uri: PlatformUri) {
         val path = resolvePath(uri) ?: return
         if (fileManager.fileExistsAtPath(path)) {
-            fileManager.removeItemAtPath(path, error = null)
+            check(fileManager.removeItemAtPath(path, error = null)) { localized("Could not remove attachment.") }
         }
     }
 

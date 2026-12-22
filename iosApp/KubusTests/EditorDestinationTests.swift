@@ -31,6 +31,20 @@ final class EditorDestinationTests: XCTestCase {
         let fallback = await revoked.resolve(space: space, defaultVisibility: .public_) { [] }
         XCTAssertNil(fallback?.space)
         XCTAssertEqual(fallback?.visibility, .private_)
+
+        let draft = MemoDraft(content: "Personal", visibility: MemoVisibility.public_.name,
+                              photos: [.init(id: "1", filename: "photo.png")], originalContent: nil)
+        XCTAssertNil(revoked.prepareDraft(draft))
+        XCTAssertFalse(revoked.requestSubmit())
+        let approved = revoked.prepareDraft(draft, confirmed: true)
+        XCTAssertEqual(approved?.visibility, MemoVisibility.private_.name)
+        XCTAssertEqual(approved?.photos, draft.photos)
+        XCTAssertTrue(revoked.requestSubmit())
+
+        let personal = EditorDestination()
+        _ = await personal.resolve(space: nil, defaultVisibility: .private_) { [] }
+        XCTAssertEqual(personal.prepareDraft(draft), draft)
+        XCTAssertEqual(offline.prepareDraft(draft), draft)
     }
 
     @MainActor

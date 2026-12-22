@@ -4,11 +4,17 @@ import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.getErrorMessage
 import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
 import io.github.slopcommunistcooperative.meowmos.data.model.mapSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.SavedMemo
@@ -121,11 +128,12 @@ class SyncingRepository(
         deferPush: Boolean,
         location: MemoLocation?,
         space: String?,
+        draftIdentifier: String?,
     ): ApiResult<MemoEntity> {
         return try {
             val now = Clock.System.now()
             val localMemo = MemoEntity(
-                identifier = Uuid.random().toString(),
+                identifier = draftIdentifier ?: Uuid.random().toString(),
                 remoteId = null,
                 accountKey = accountKey,
                 content = content,
@@ -159,6 +167,7 @@ class SyncingRepository(
         location: MemoLocationChange?,
         space: String?,
         appendResources: Boolean,
+        original: MemoEntity?,
     ): ApiResult<MemoEntity> {
         return try {
             var saved: SavedMemo?
@@ -179,7 +188,8 @@ class SyncingRepository(
                     isDeleted = false,
                     lastModified = nextLastModified(existingMemo)
                 )
-                saved = memoDao.saveMemoWithResources(updatedMemo, resources, appendResources, existingMemo.lastModified)
+                saved = memoDao.saveMemoWithResources(updatedMemo, resources, appendResources, existingMemo.lastModified, original)
+                if (saved == null && original != null) return ApiResult.Failure.Error(409, strings.memoChanged)
             } while (saved == null)
             afterSave(saved, deferPush)
             ApiResult.Success(saved.memo)
@@ -409,12 +419,23 @@ class SyncingRepository(
         return ApiResult.Success(currentUser)
     }
 
-    suspend fun refreshCurrentUser(): ApiResult<Unit> = operationMutex.withLock {
+    // Both the caller and the account session can cancel the request. Closing the session
+    // also cancels operations queued on the mutex and lets account cleanup await all writes.
+    private suspend fun <T> sessionOperation(block: suspend () -> T): T {
+        val operation = operationScope.async { operationMutex.withLock { block() } }
+        return try {
+            operation.await()
+        } finally {
+            operation.cancel()
+        }
+    }
+
+    suspend fun refreshCurrentUser(): ApiResult<Unit> = sessionOperation {
         refreshCurrentUserFromRemoteStrict()
     }
 
     override suspend fun sync(): ApiResult<Unit> {
-        return operationMutex.withLock {
+        return sessionOperation {
             setSyncing(true)
             pendingDetailedSyncError = null
             try {
@@ -426,6 +447,8 @@ class SyncingRepository(
                 }
                 refreshUnsyncedCount()
                 result
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 val failure = ApiResult.Failure.Exception(e)
                 setSyncError(failure.getErrorMessage(strings))
@@ -437,23 +460,42 @@ class SyncingRepository(
         }
     }
 
+    /** Parse the same remote responses without publishing a user, writing rows or draining the queue. */
+    suspend fun probeSync(space: MemoSpace? = null): ApiResult<Unit> = sessionOperation {
+        try {
+            if (space != null) {
+                val remote = remoteRepository as? MemosV1Repository
+                    ?: return@sessionOperation ApiResult.exception(KubusException.notLogin)
+                return@sessionOperation remote.listSpaceMemos(space).mapSuccess {}
+            }
+            val user = remoteRepository.getCurrentUser()
+            if (user is ApiResult.Failure) return@sessionOperation user
+            readRemoteMemos().mapSuccess {}
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ApiResult.exception(e)
+        }
+    }
+
+    private suspend fun readRemoteMemos(): ApiResult<List<Memo>> {
+        val remoteNormal = when (val result = remoteRepository.listMemos()) {
+            is ApiResult.Success -> result.data
+            is ApiResult.Failure -> return result
+        }
+        currentCoroutineContext().ensureActive()
+        val remoteArchived = remoteRepository.listArchivedMemos()
+        currentCoroutineContext().ensureActive()
+        return remoteArchived.mapSuccess { remoteNormal + this }
+    }
+
     private suspend fun syncInternal(): ApiResult<Unit> {
         val currentUserSync = refreshCurrentUserFromRemoteStrict()
-        if (currentUserSync !is ApiResult.Success) {
-            return currentUserSync
+        if (currentUserSync !is ApiResult.Success) return currentUserSync
+        val remoteMemos = when (val result = readRemoteMemos()) {
+            is ApiResult.Success -> result.data
+            is ApiResult.Failure -> return result
         }
-
-        val remoteNormal = remoteRepository.listMemos()
-        if (remoteNormal !is ApiResult.Success) {
-            return remoteNormal.mapFailureToUnit()
-        }
-
-        val remoteArchived = remoteRepository.listArchivedMemos()
-        if (remoteArchived !is ApiResult.Success) {
-            return remoteArchived.mapFailureToUnit()
-        }
-
-        val remoteMemos = remoteNormal.data + remoteArchived.data
         val remoteById = remoteMemos.associateBy { remoteMemoId(it) }
 
         var hadErrors = false
@@ -1082,19 +1124,19 @@ class SyncingRepository(
         original: SpaceMemoEntity,
         allowed: (MemoCapabilities) -> Boolean,
         write: suspend (SpaceMemoEntity) -> ApiResult<T>,
-    ): ApiResult<T> = operationMutex.withLock {
-        if (original.accountKey != accountKey) return@withLock ApiResult.exception(KubusException.notLogin)
+    ): ApiResult<T> = sessionOperation {
+        if (original.accountKey != accountKey) return@sessionOperation ApiResult.exception(KubusException.notLogin)
         val current = getSpaceMemo(original.remoteId)
-            ?: return@withLock ApiResult.Failure.Error(ApiResult.HTTP_NOT_FOUND, strings.memoNotFound)
+            ?: return@sessionOperation ApiResult.Failure.Error(ApiResult.HTTP_NOT_FOUND, strings.memoNotFound)
         if (!allowed(MemoPermissions.forSpaceMemo(current, account, currentUser))) {
-            return@withLock ApiResult.Failure.Error(ApiResult.HTTP_FORBIDDEN, strings.memoEditForbidden)
+            return@sessionOperation ApiResult.Failure.Error(ApiResult.HTTP_FORBIDDEN, strings.memoEditForbidden)
         }
         if (current.content != original.content || current.visibility != original.visibility ||
             current.space != original.space || current.hasConflict != original.hasConflict ||
             current.conflictRemoteContent != original.conflictRemoteContent ||
             current.conflictRemoteUpdatedAt != original.conflictRemoteUpdatedAt
         ) {
-            return@withLock ApiResult.Failure.Error(409, strings.memoChanged)
+            return@sessionOperation ApiResult.Failure.Error(409, strings.memoChanged)
         }
         write(current)
     }
@@ -1228,10 +1270,11 @@ class SyncingRepository(
         val dao = spaceMemoDao ?: return ApiResult.Success(Unit)
         val v1Repo = remoteRepository as? MemosV1Repository
             ?: return ApiResult.Failure.Exception(KubusException.notLogin)
-        return operationMutex.withLock {
+        return sessionOperation {
             val response = v1Repo.listSpaceMemos(space)
+            currentCoroutineContext().ensureActive()
             if (response !is ApiResult.Success) {
-                return@withLock response.mapFailureToUnit()
+                return@sessionOperation response.mapFailureToUnit()
             }
 
             val ownLocalByRemoteId = memoDao.getAllMemosForSync(accountKey)
@@ -1615,8 +1658,10 @@ class SyncingRepository(
         return if (now < minimum) minimum else now
     }
 
-    override fun close() {
-        operationScope.cancel()
+    override suspend fun close() {
+        // Cancel first so an onUserSynced waiting on AccountService's mutex can exit.
+        // Account cleanup must not purge rows until all old session writes have stopped.
+        withContext(NonCancellable) { operationScope.coroutineContext.job.cancelAndJoin() }
     }
 
     companion object {

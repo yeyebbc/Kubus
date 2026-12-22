@@ -7,6 +7,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.mapSuccess
 import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,8 +41,11 @@ class UserStateViewModel @Inject constructor(
     val host: StateFlow<String> = _host.asStateFlow()
     val accounts = accountService.accounts.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val currentAccount = accountService.currentAccount.stateIn(viewModelScope, SharingStarted.Lazily, null)
+    private val _cleanupPending = MutableStateFlow(false)
+    val cleanupPending = _cleanupPending.asStateFlow()
 
     init {
+        retryCleanup()
         viewModelScope.launch {
             accountService.currentAccount.collectLatest {
                 _currentUser.value = it?.toUser()
@@ -144,11 +148,23 @@ class UserStateViewModel @Inject constructor(
         }
     }
 
-    suspend fun logout(accountKey: String) = withContext(viewModelScope.coroutineContext) {
-        if (currentAccount.first()?.accountKey() == accountKey) {
-            _currentUser.value = null
+    fun dismissCleanupNotice() { _cleanupPending.value = false }
+
+    fun retryCleanup() {
+        dismissCleanupNotice()
+        viewModelScope.launch {
+            _cleanupPending.value = try {
+                !accountService.retryAccountCleanup()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                true
+            }
         }
-        accountService.removeAccount(accountKey)
+    }
+
+    suspend fun logout(accountKey: String) = withContext(viewModelScope.coroutineContext) {
+        _cleanupPending.value = !accountService.removeAccount(accountKey)
     }
 
     suspend fun switchAccount(accountKey: String) = withContext(viewModelScope.coroutineContext) {

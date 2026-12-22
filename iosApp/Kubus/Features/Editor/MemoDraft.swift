@@ -13,6 +13,24 @@ struct MemoDraft: Codable, Equatable {
     let visibility: String
     let photos: [Photo]
     let originalContent: String?
+    var revision: Revision?
+    // Reuse this local primary key across retries, including a crash after the Room commit.
+    var creationID: String?
+
+    struct Revision: Codable, Equatable {
+        let visibility: String
+        let space: String
+        let modified: Int64
+    }
+
+    func conflicts(with content: String?, revision current: Revision?) -> Bool {
+        originalContent != content || revision != current
+    }
+
+    func matchesSavedEdit(content: String, visibility: String, attached: Set<String>) -> Bool {
+        originalContent != nil && self.content == content && self.visibility == visibility &&
+            photos.allSatisfy { attached.contains($0.id) }
+    }
 
     private static func key(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
