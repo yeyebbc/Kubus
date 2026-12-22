@@ -44,7 +44,7 @@ struct MemoMenuItems: View {
 extension View {
     func memoPresentations(store: KubusAppStore, state: Binding<MemoMenuState>, onRemoval: @escaping () -> Void = {}) -> some View {
         self
-            .sheet(item: state.export) { MemoShareSheet(text: $0.text) }
+            .background(MemoExportPresenter(request: state.export).allowsHitTesting(false))
             .sheet(item: state.editing) { MemoEditorSheet(store: store, editingMemo: $0) }
             .alert("Delete Memo?", isPresented: Binding(
                 get: { state.wrappedValue.pendingDeletion != nil },
@@ -77,9 +77,7 @@ struct MemoExportButtons: View {
             export = MemoExport(entries)
         }
         Button("Print", systemImage: "printer") {
-            let printer = UIPrintInteractionController.shared
-            printer.printFormatter = UISimpleTextPrintFormatter(text: MemoExport(entries).text)
-            printer.present(animated: true, completionHandler: nil)
+            export = MemoExport(entries, printing: true)
         }
     }
 }
@@ -87,18 +85,39 @@ struct MemoExportButtons: View {
 struct MemoExport: Identifiable {
     let id = UUID()
     let text: String
+    let printing: Bool
 
-    init(_ entries: [SpaceFeedItem]) {
+    init(_ entries: [SpaceFeedItem], printing: Bool = false) {
+        self.printing = printing
         text = entries.map(\.exportText).joined(separator: "\n\n---\n\n")
     }
 }
 
-private struct MemoShareSheet: UIViewControllerRepresentable {
-    let text: String
+/// Keep an anchor in the originating window after the menu disappears.
+private struct MemoExportPresenter: UIViewControllerRepresentable {
+    @Binding var request: MemoExport?
 
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        guard let pending = request else { return }
+        Task { @MainActor in
+            guard pending.id == request?.id else { return }
+            request = nil
+            guard let view = controller.viewIfLoaded, view.window != nil else { return }
+            let trailing = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+                ? view.bounds.minX + 24 : view.bounds.maxX - 24
+            let source = CGRect(x: trailing, y: view.bounds.minY, width: 1, height: 1)
+            if pending.printing {
+                let printer = UIPrintInteractionController.shared
+                printer.printFormatter = UISimpleTextPrintFormatter(text: pending.text)
+                printer.present(from: source, in: view, animated: true, completionHandler: nil)
+            } else {
+                let share = UIActivityViewController(activityItems: [pending.text], applicationActivities: nil)
+                share.popoverPresentationController?.sourceView = view
+                share.popoverPresentationController?.sourceRect = source
+                controller.present(share, animated: true)
+            }
+        }
     }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

@@ -7,6 +7,8 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
+import platform.Foundation.NSDataWritingAtomic
+import platform.Foundation.NSDataWritingFileProtectionComplete
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSNumber
@@ -50,7 +52,8 @@ class IosFileStorage(
         val safeFilename = filename.replace("/", "_")
         val destPath = "${accountDirPath(accountKey)}/$safeFilename"
         val nsData = content.toNSData()
-        check(nsData.writeToFile(destPath, atomically = true)) { "Could not save attachment." }
+        val options = NSDataWritingAtomic or NSDataWritingFileProtectionComplete
+        check(nsData.writeToFile(destPath, options = options, error = null)) { "Could not save attachment." }
         return PlatformUri(NSURL.fileURLWithPath(destPath).absoluteString ?: "file://$destPath")
     }
 

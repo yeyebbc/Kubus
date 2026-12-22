@@ -130,20 +130,18 @@ final class KubusAppStore {
         else { spaceError = nil }
     }
 
-    @ObservationIgnored nonisolated(unsafe) private var handles: [KubusFlowHandle] = []
+    @ObservationIgnored private var observation: KubusFlowHandle?
+    @ObservationIgnored private var spacesRequest = 0
     @ObservationIgnored private var selectionRevision = 0
 
-    init(
-        facade: IosAppFacade = IosAppFacade(
-            graph: IosSharedGraphFactory.shared.create(strings: IosAppStrings.shared)
-        )
-    ) {
-        self.facade = facade
+    init(facade: IosAppFacade? = nil) {
+        if facade == nil { StoragePolicy.prepare() }
+        self.facade = facade ?? IosAppFacade(graph: IosSharedGraphFactory.shared.create(strings: IosAppStrings.shared))
         startObserving()
     }
 
-    deinit {
-        handles.forEach { $0.cancel() }
+    isolated deinit {
+        observation?.cancel()
     }
 
     var isRemoteAccount: Bool {
@@ -205,13 +203,9 @@ final class KubusAppStore {
     }
 
     private func startObserving() {
-        handles.append(
-            facade.watchAccounts { [weak self] list in
-                self?.accounts = list
-            }
-        )
-        handles.append(
-            facade.watchCurrentAccount { [weak self] account in
+        observation = facade.observe(
+            onAccounts: { @MainActor [weak self] list in self?.accounts = list },
+            onCurrentAccount: { @MainActor [weak self] account in
                 guard let self else { return }
                 let changed = self.currentAccount?.accountKey() != account?.accountKey()
                 self.currentAccount = account
@@ -219,6 +213,8 @@ final class KubusAppStore {
                     self.errorBanner = nil
                     self.syncError = nil
                     self.spaceError = nil
+                    self.spacesRequest += 1
+                    self.isLoadingSpaces = false
                     self.selectionRevision += 1
                     self.isRestoringFeed = self.isRemoteAccount
                     self.selectedSpace = nil
@@ -240,20 +236,10 @@ final class KubusAppStore {
                         }
                     }
                 }
-            }
-        )
-        handles.append(
-            facade.watchMemos { [weak self] list in
-                self?.observedMemos = list
-            }
-        )
-        handles.append(
-            facade.watchSpaceMemos { [weak self] list in
-                self?.cachedSpaceMemos = list
-            }
-        )
-        handles.append(
-            facade.watchSyncStatus { [weak self] status in
+            },
+            onMemos: { @MainActor [weak self] list in self?.observedMemos = list },
+            onSpaceMemos: { @MainActor [weak self] list in self?.cachedSpaceMemos = list },
+            onSyncStatus: { @MainActor [weak self] status in
                 self?.syncStatus = status
                 self?.syncError = status.errorMessage
             }
@@ -315,9 +301,12 @@ final class KubusAppStore {
     func loadSpaces() async {
         let revision = selectionRevision
         let key = currentAccountKey
+        spacesRequest += 1
+        let request = spacesRequest
         isLoadingSpaces = true
-        defer { isLoadingSpaces = false }
-        if let res = try? await facade.listSpaces(), res.errorMessage == nil, key == currentAccountKey {
+        defer { if request == spacesRequest { isLoadingSpaces = false } }
+        if let res = try? await facade.listSpaces(), res.errorMessage == nil,
+           request == spacesRequest, key == currentAccountKey {
             spaces = res.spaces
             if !key.isEmpty && revision == selectionRevision {
                 let confirmed = try? await facade.resolveSavedHomeFeedSpace(
@@ -325,7 +314,7 @@ final class KubusAppStore {
                     availableSpaces: res.spaces,
                     spacesConfirmedFromServer: true
                 )
-                guard revision == selectionRevision else { return }
+                guard revision == selectionRevision, request == spacesRequest else { return }
                 if selectedSpace?.name != confirmed?.name || selectedSpace?.title != confirmed?.title {
                     selectedSpace = confirmed
                 }
@@ -359,11 +348,15 @@ final class KubusAppStore {
         let key = currentAccountKey
         if let res = try? await facade.listResources(), key == currentAccountKey {
             resources = res.resources
+            let synced = Set((memos + archivedMemos).filter { !$0.needsSync && !$0.isDeleted }.map(\.identifier))
+            let files = resources.compactMap { StoragePolicy.Attachment($0, syncedMemos: synced) }
+            if !files.isEmpty { await StoragePolicy.apply(to: files) }
         }
     }
 
     func perform(_ action: MemoManagementAction, on item: SpaceFeedItem) async -> Bool {
         guard capabilities(for: item)?.allows(action: action) == true else { return false }
+        let key = currentAccountKey
         do {
             let result: IosSimpleResult
             switch item {
@@ -372,10 +365,11 @@ final class KubusAppStore {
             case .other(let memo):
                 result = try await facade.manageSpaceMemo(memo: memo, action: action)
             }
+            guard key == currentAccountKey else { return false }
             if !result.success { errorBanner = result.errorMessage }
             return result.success
         } catch {
-            errorBanner = error.localizedDescription
+            if key == currentAccountKey { errorBanner = error.localizedDescription }
             return false
         }
     }

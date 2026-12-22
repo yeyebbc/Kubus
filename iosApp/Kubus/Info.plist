@@ -17,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.5.0</string>
+    <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
-    <string>61</string>
+    <string>$(CURRENT_PROJECT_VERSION)</string>
     <key>CFBundleLocalizations</key>
     <array>
         <string>en</string>
@@ -30,8 +30,6 @@
         <key>NSAllowsArbitraryLoads</key>
         <true/>
     </dict>
-    <key>NSPhotoLibraryUsageDescription</key>
-    <string>Kubus needs photo library access to attach images to your memos.</string>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UISupportedInterfaceOrientations</key>

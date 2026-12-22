@@ -39,7 +39,16 @@ import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
 import io.github.slopcommunistcooperative.meowmos.util.memoMatchesSearch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 data class IosSimpleResult(
     val success: Boolean,
@@ -93,20 +102,32 @@ class IosAppFacade(
         }
     }
 
-    fun watchAccounts(onEach: (List<Account>) -> Unit): KubusFlowHandle =
-        IosSharedGraphFactory.watchAccounts(graph, onEach)
-
-    fun watchCurrentAccount(onEach: (Account?) -> Unit): KubusFlowHandle =
-        IosSharedGraphFactory.watchCurrentAccount(graph, onEach)
-
-    fun watchMemos(onEach: (List<MemoEntity>) -> Unit): KubusFlowHandle =
-        IosSharedGraphFactory.watchMemos(graph, onEach)
-
-    fun watchSpaceMemos(onEach: (List<SpaceMemoEntity>) -> Unit): KubusFlowHandle =
-        IosSharedGraphFactory.watchSpaceMemos(graph, onEach)
-
-    fun watchSyncStatus(onEach: (SyncStatus) -> Unit): KubusFlowHandle =
-        IosSharedGraphFactory.watchSyncStatus(graph, onEach)
+    /** Each Swift store owns one subscription. All five callbacks run on the iOS main queue. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun observe(
+        onAccounts: (List<Account>) -> Unit,
+        onCurrentAccount: (Account?) -> Unit,
+        onMemos: (List<MemoEntity>) -> Unit,
+        onSpaceMemos: (List<SpaceMemoEntity>) -> Unit,
+        onSyncStatus: (SyncStatus) -> Unit,
+    ): KubusFlowHandle {
+        val job = SupervisorJob()
+        val scope = CoroutineScope(job + Dispatchers.Main)
+        graph.accountService.accounts.onEach { onAccounts(it) }.launchIn(scope)
+        graph.accountService.currentAccount.onEach { onCurrentAccount(it) }.launchIn(scope)
+        graph.memoService.memos.onEach { onMemos(it) }.launchIn(scope)
+        graph.memoService.syncStatus.onEach { onSyncStatus(it) }.launchIn(scope)
+        // Only V1 has Spaces. Clear the previous account's rows for local and V0 accounts.
+        graph.accountService.currentAccount
+            .map { (it as? Account.MemosV1)?.accountKey() }
+            .distinctUntilChanged()
+            .flatMapLatest { key ->
+                if (key == null) flowOf(emptyList()) else graph.database.spaceMemoDao().observeActiveSpaceMemos(key)
+            }
+            .onEach { onSpaceMemos(it) }
+            .launchIn(scope)
+        return KubusFlowHandle(job)
+    }
 
     fun normalizeHost(raw: String): String? = normalizeMemosHost(raw)
 
@@ -227,11 +248,10 @@ class IosAppFacade(
     suspend fun listSpaces(): IosSpacesResult {
         val remote = graph.accountService.getRemoteRepository() as? MemosV1Repository
             ?: return IosSpacesResult(emptyList())
-        val key = graph.accountService.currentAccount.first()?.accountKey()
         return when (val res = remote.listSpaces()) {
             is ApiResult.Success -> {
-                if (key != null && graph.accountService.getRemoteRepository() === remote) {
-                    graph.settingsDataStore.updateUserSettings(key) { it.copy(cachedMemoSpaces = res.data) }
+                if (graph.accountService.getRemoteRepository() === remote) {
+                    graph.settingsDataStore.updateUserSettings(remote.accountKey) { it.copy(cachedMemoSpaces = res.data) }
                 }
                 IosSpacesResult(res.data)
             }

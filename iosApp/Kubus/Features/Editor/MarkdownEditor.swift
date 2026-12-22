@@ -83,15 +83,18 @@ struct MarkdownTextView: UIViewRepresentable {
         view.alwaysBounceVertical = true
         view.keyboardDismissMode = .interactive
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        editor.view = view
-        editor.onChange = { [binding = $text] in binding.wrappedValue = $0 }
-        editor.display(text, in: view)
-        view.delegate = editor
         return view
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
         view.isEditable = context.environment.isEnabled
+        bind(view)
+    }
+
+    func bind(_ view: UITextView) {
+        editor.view = view
+        editor.onChange = { [binding = $text] in binding.wrappedValue = $0 }
         editor.display(text, in: view)
+        view.delegate = editor
     }
 }

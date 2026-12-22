@@ -196,7 +196,8 @@ jobs:
             gh release create ios-journal --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
               --prerelease --title "Kubus iOS · Journal" --notes "Journal navigation preview for BariStore."
           fi
-          gh release upload ios-journal Kubus-Journal-*.ipa --repo "$GITHUB_REPOSITORY" --clobber
+          for ipa in Kubus-Journal-*.ipa; do sha256sum "$ipa" > "$ipa.sha256"; done
+          gh release upload ios-journal Kubus-Journal-*.ipa Kubus-Journal-*.ipa.sha256 --repo "$GITHUB_REPOSITORY" --clobber
           gh release upload ios-journal apps.json --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Update rolling ios-dev Release for direct BariStore install
@@ -208,9 +209,10 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="${COMMIT_SHA:0:7}"
+          sha256sum Kubus-unsigned.ipa > Kubus-unsigned.ipa.sha256
           if gh release view ios-dev --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload ios-dev Kubus-unsigned.ipa --repo "$REPO" --clobber
+            gh release upload ios-dev Kubus-unsigned.ipa Kubus-unsigned.ipa.sha256 --repo "$REPO" --clobber
             gh release edit ios-dev --repo "$REPO" --notes "Latest unsigned iOS arm64 development build (commit $SHORT_SHA)."
           else
-            gh release create ios-dev Kubus-unsigned.ipa --repo "$REPO" --prerelease --title "Kubus iOS Dev (Unsigned IPA)" --notes "Latest unsigned iOS arm64 development build (commit $SHORT_SHA)."
+            gh release create ios-dev Kubus-unsigned.ipa Kubus-unsigned.ipa.sha256 --repo "$REPO" --prerelease --title "Kubus iOS Dev (Unsigned IPA)" --notes "Latest unsigned iOS arm64 development build (commit $SHORT_SHA)."
           fi

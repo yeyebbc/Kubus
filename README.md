@@ -4,7 +4,7 @@
 
 <img alt="Kubus" src="fastlane/metadata/android/en-US/images/icon.png" width="160" height="160" />
 
-Kubus is an Android app for writing and organizing notes.
+Kubus is a note-taking app for Android and iOS.
 
 Use Kubus with a self-hosted [Memos](https://github.com/usememos/memos) server or locally on your device.
 
@@ -12,9 +12,11 @@ Kubus supports Memos 0.21.0, 0.27.0 through 0.31.0, and 26.10 through 26.11.2. N
 
 ## Installation
 
-Kubus requires Android 15 (API 35) or later. Download the APK from [Kubus releases](https://github.com/SlopCommunistCooperative/Kubus/releases). Stable releases are also available through the [F-Droid repository](https://slopcommunistcooperative.github.io/Kubus-Android-Release/fdroid/repo/).
+Kubus for **Android** requires Android 15 (API 35) or later. Download the APK from [Kubus releases](https://github.com/SlopCommunistCooperative/Kubus/releases). Stable releases are also available through the [F-Droid repository](https://slopcommunistcooperative.github.io/Kubus-Android-Release/fdroid/repo/).
 
-## Features
+The **iOS preview** supports iPhone and iPad on iOS or iPadOS 26.1 and later. The [BariStore preview source](https://github.com/yeyebbc/Kubus/releases/download/ios-journal/apps.json) provides an unsigned IPA. Sign it before installation.
+
+## Android features
 
 - Back up and restore local notes.
 - Write offline and sync when you're back online.
