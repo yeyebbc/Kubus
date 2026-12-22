@@ -40,8 +40,7 @@ struct MemosFeedView: View {
     @State private var selection = Set<String>()
 
     private var items: [SpaceFeedItem] {
-        let feed = store.selectedSpace.map { store.filteredSpaceFeedItems(for: $0) }
-            ?? store.filteredPersonalMemos.map(SpaceFeedItem.own)
+        let feed = store.feed.filtered(by: store.effectiveSelectedTag)
         switch order {
         case .pinned: return feed
         case .newest: return feed.sorted { $0.epochMillis > $1.epochMillis }
@@ -71,10 +70,14 @@ struct MemosFeedView: View {
                     }
                     .font(.subheadline)
                 }
-                if let message = store.errorBanner { errorCard(message) }
                 if feed.isEmpty {
-                    ContentUnavailableView("No Notes Yet", systemImage: "note.text",
-                        description: Text("Tap New Memo to capture your first note."))
+                    if let space = store.selectedSpace {
+                        ContentUnavailableView("No Notes in \(space.title)", systemImage: "note.text",
+                            description: Text("Pull to refresh or post a shared note to this Space."))
+                    } else {
+                        ContentUnavailableView("No Notes Yet", systemImage: "note.text",
+                            description: Text("Tap New Memo to capture your first note."))
+                    }
                 }
                 ForEach(feed) { item in
                     if selecting {
@@ -163,7 +166,7 @@ struct MemosFeedView: View {
             } label: { Label("Sort By", systemImage: "arrow.up.arrow.down") }
             Button("Select Memos", systemImage: "checkmark.circle") { selecting = true }
                 .disabled(feed.isEmpty)
-            let tags = store.activeFeedTags
+            let tags = store.feed.tags
             if !tags.isEmpty {
                 Menu {
                     Picker("Tags", selection: Binding(get: { store.effectiveSelectedTag }, set: { store.selectedTag = $0 })) {
@@ -215,7 +218,7 @@ struct MemosFeedView: View {
                         }
                         Spacer()
                         if memo.visibility != .space {
-                            Text(memo.visibility.name)
+                            Text(memo.visibility.displayName)
                                 .font(.system(.caption2, design: .monospaced))
                                 .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
                         }
@@ -251,26 +254,6 @@ struct MemosFeedView: View {
                 MemoLocationPreview(place: place)
             }
         }
-    }
-
-    private func errorCard(_ message: String) -> some View {
-        HStack(spacing: KubusSpacing.sm) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(KubusColors.error(for: colorScheme))
-            Text(message)
-                .font(.footnote)
-                .foregroundStyle(KubusColors.ink(for: colorScheme))
-            Spacer()
-            Button {
-                store.errorBanner = nil
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.caption)
-            }
-        }
-        .padding(KubusSpacing.md)
-        .background(KubusColors.cardSurface(for: colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
     }
 }
 

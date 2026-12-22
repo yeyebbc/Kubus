@@ -4,6 +4,18 @@ import ImageIO
 import UniformTypeIdentifiers
 import KubusShared
 
+extension MemoVisibility {
+    var displayName: String {
+        switch self {
+        case .private_: String(localized: "Private")
+        case .protected_: String(localized: "Protected")
+        case .public_: String(localized: "Public")
+        case .space: String(localized: "Members Only")
+        default: name
+        }
+    }
+}
+
 struct MemoEditorSheet: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
@@ -24,8 +36,8 @@ struct MemoEditorSheet: View {
     @State private var visibility: MemoVisibility = .private_
     @State private var isPreviewMode: Bool = false
     @State private var isSaving: Bool = false
-    @State private var destinationReady: Bool = false
-    @State private var stateMachine: MemoDestinationStateMachine? = nil
+    @State private var destination = EditorDestination()
+    private var destinationReady: Bool { destination.isReady }
     @State private var errorMessage: String? = nil
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var photos: [MemoDraft.Photo] = []
@@ -70,11 +82,11 @@ struct MemoEditorSheet: View {
                     Menu {
                         Picker("Visibility", selection: $visibility) {
                             ForEach(availableVisibilities, id: \.name) { vis in
-                                Text(vis == .space ? String(localized: "Members Only") : vis.name).tag(vis)
+                                Text(vis.displayName).tag(vis)
                             }
                         }
                     } label: {
-                        Label(visibility == .space ? String(localized: "Visibility") : visibility.name,
+                        Label(visibility == .space ? String(localized: "Visibility") : visibility.displayName,
                               systemImage: visibility == .private_ ? "lock" : "eye")
                             .font(.system(.caption, design: .monospaced, weight: .semibold))
                             .foregroundStyle(KubusColors.ink(for: colorScheme))
@@ -109,7 +121,7 @@ struct MemoEditorSheet: View {
                 if isPreviewMode {
                     ScrollView {
                         MemoMarkdown(
-                            content: content.isEmpty ? "_Nothing to preview_" : content,
+                            content: content.isEmpty ? String(localized: "Nothing to preview") : content,
                             host: store.activeHost,
                             onToggle: { offset in
                                 if let updated = MarkdownChecklist.shared.toggle(source: content, offset: offset) {
@@ -223,47 +235,26 @@ struct MemoEditorSheet: View {
         if let editing = editingMemo {
             content = editing.content
             visibility = editing.model.visibility
+            destination.useExistingMemo()
             restoreDraft()
             return
         }
 
-        // Enforce verify-memo-destination invariant via :shared's MemoDestinationStateMachine.
-        let defaultVis = store.currentAccount?.toUser().defaultVisibility ?? .private_
-        let machine = MemoDestinationStateMachine(accountDefaultVisibility: defaultVis)
-        stateMachine = machine
-
-        // The open feed determines the destination, even if the last post was elsewhere.
-        let destination = store.isRemoteAccount ? store.selectedSpace : nil
-        let available: [MemoSpace]?
-        if destination != nil {
-            available = try? await store.facade.spacesForEditor(accountKey: editorAccount)
-        } else {
-            available = nil
-        }
-
-        let queued = machine.resolve(rememberedSpace: destination, availableSpaces: available)
-        if let ready = machine.state as? MemoDestinationStateReady {
-            selectedSpace = ready.space
-            visibility = ready.visibility
-        }
-        guard !Task.isCancelled else { return }
+        guard let ready = await destination.resolve(
+            space: store.isRemoteAccount ? store.selectedSpace : nil,
+            defaultVisibility: store.currentAccount?.toUser().defaultVisibility ?? .private_,
+            availableSpaces: { try? await store.facade.spacesForEditor(accountKey: editorAccount) }
+        ) else { return }
+        selectedSpace = ready.space
+        visibility = ready.visibility
         restoreDraft()
-
-        switch queued {
-        case .submit:
-            await saveMemo()
-        case .exit:
-            handleClose()
-        default:
-            break
-        }
+        if destination.closeRequested { handleClose() }
     }
 
     private func restoreDraft() {
         originalVisibility = visibility
         let destination = editingMemo?.id ?? "new:\(selectedSpace?.name ?? "")"
         let url = MemoDraft.file(accountKey: editorAccount, destination: destination)
-        destinationReady = true
         do {
             let saved = try MemoDraft.read(url)
             draftURL = url
@@ -306,18 +297,12 @@ struct MemoEditorSheet: View {
     }
 
     private func handleSubmit() {
-        guard !isBusy else { return }
-        if let machine = stateMachine, !machine.requestSubmit() {
-            return
-        }
+        guard !isBusy, destination.requestSubmit() else { return }
         Task { await saveMemo() }
     }
 
     private func handleClose() {
-        guard !isBusy else { return }
-        if let machine = stateMachine, !machine.requestExit() {
-            return
-        }
+        guard !isBusy, destination.requestExit() else { return }
         if isDirty {
             confirmingClose = true
         } else {
@@ -381,7 +366,7 @@ struct MemoEditorSheet: View {
                 if sharedMemo == nil { await store.refreshAccountData() }
                 dismiss()
             } else {
-                errorMessage = result.errorMessage ?? "Unable to save memo."
+                errorMessage = result.errorMessage ?? String(localized: "Unable to save memo.")
             }
         } catch {
             errorMessage = error.localizedDescription

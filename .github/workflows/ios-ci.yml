@@ -104,7 +104,12 @@ jobs:
           echo "CircleCI Workflow URL: https://app.circleci.com/pipelines/github/$REPO/workflows/$WORKFLOW_ID"
 
           STATUS="running"
+          DEADLINE=$((SECONDS + 2400))
           while [ "$STATUS" = "running" ] || [ "$STATUS" = "not_run" ] || [ "$STATUS" = "failing" ]; do
+            if [ "$SECONDS" -ge "$DEADLINE" ]; then
+              echo "::error::Timed out waiting for CircleCI after 40 minutes"
+              exit 1
+            fi
             sleep 15
             WF_JSON=$(curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" "$API/workflow/$WORKFLOW_ID")
             STATUS=$(echo "$WF_JSON" | jq -r '.status')

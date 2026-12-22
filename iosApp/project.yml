@@ -12,6 +12,8 @@ settings:
     TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_USER_SCRIPT_SANDBOXING: "NO"
     KUBUS_FRAMEWORK_DIR: "debugFramework"
+    KUBUS_KOTLIN_TARGET: iosArm64
+    "KUBUS_KOTLIN_TARGET[sdk=iphonesimulator*]": iosSimulatorArm64
   configs:
     Release:
       KUBUS_FRAMEWORK_DIR: "releaseFramework"
@@ -56,10 +58,30 @@ targets:
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
     dependencies:
       - package: Textual
-      - framework: ../shared/build/bin/iosArm64/$(KUBUS_FRAMEWORK_DIR)/KubusShared.framework
+      - &shared
+        framework: ../shared/build/bin/$(KUBUS_KOTLIN_TARGET)/$(KUBUS_FRAMEWORK_DIR)/KubusShared.framework
         embed: false
 
+  KubusTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - KubusTests
+      - Kubus/Features/Editor/EditorDestination.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - *shared
+
 schemes:
+  KubusTests:
+    build:
+      targets:
+        KubusTests: all
+    test:
+      targets:
+        - KubusTests
   Kubus:
     build:
       targets:

@@ -7,6 +7,24 @@ import kotlin.test.Test
 
 class MarkdownTest {
     @Test
+    fun feedIndexMatchesTheSharedMarkdownFilter() {
+        val notes = mapOf(
+            "personal" to "#Travel #Travel",
+            "shared" to "#Travel/東京",
+            "other" to "#travel #Traveller",
+            "code" to "`#Travel`",
+            "plain" to "No tags",
+        )
+        val index = MemoTagIndex(notes)
+        assertEquals(setOf("Travel", "Travel/東京", "travel", "Traveller"), index.tags.toSet())
+        for (tag in index.tags + "missing") {
+            assertEquals(notes.filterValues { hasCustomTag(it, tag) }.keys, index.matchingIds(tag))
+        }
+        assertEquals(setOf("personal", "shared"), index.matchingIds("Travel"))
+        assertTrue(MemoTagIndex(emptyMap()).tags.isEmpty())
+    }
+
+    @Test
     fun hasCustomTag_matchesExactTagsAndDescendants() {
         assertTrue(hasCustomTag("A note with #foo and #other", "foo"))
         assertTrue(hasCustomTag("#foo/bar", "foo"))

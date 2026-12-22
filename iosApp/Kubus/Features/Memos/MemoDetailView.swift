@@ -66,7 +66,7 @@ struct MemoDetailView: View {
                             Spacer()
                             if memo.visibility != .space {
                                 KubusStatusBadge(
-                                    text: memo.visibility.name,
+                                    text: memo.visibility.displayName,
                                     background: KubusColors.cardSurfaceElevated(for: colorScheme),
                                     foreground: KubusColors.secondaryInk(for: colorScheme)
                                 )

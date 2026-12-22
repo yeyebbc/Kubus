@@ -114,6 +114,7 @@ fun parseMarkdown(markdownText: CharSequence): ASTNode = MarkdownParser(
 ).parse(MarkdownElementTypes.MARKDOWN_FILE, markdownText, parseInlines = true)
 
 fun extractCustomTags(markdownText: String): Set<String> {
+    if ('#' !in markdownText) return emptySet()
     val parsedTree = parseMarkdown(markdownText)
     val tags = HashSet<String>()
 
@@ -130,8 +131,16 @@ fun extractCustomTags(markdownText: String): Set<String> {
 }
 
 /** Matches a parsed tag or its descendants, preserving case-sensitive tag names. */
-fun hasCustomTag(markdownText: String, tag: String): Boolean {
-    return extractCustomTags(markdownText).any { it == tag || it.startsWith("$tag/") }
+fun hasCustomTag(markdownText: String, tag: String): Boolean = extractCustomTags(markdownText).matchesTag(tag)
+
+private fun Set<String>.matchesTag(tag: String) = any { it == tag || it.startsWith("$tag/") }
+
+/** Parse one feed once, using the same Markdown and descendant rules as single-memo filters. */
+class MemoTagIndex(contents: Map<String, String>) {
+    private val byId = contents.mapValues { extractCustomTags(it.value) }
+    val tags: List<String> = byId.values.flatten().distinct()
+
+    fun matchingIds(tag: String): Set<String> = byId.filterValues { it.matchesTag(tag) }.keys
 }
 
 fun ASTNode.findNodeAtPosition(position: Int): ASTNode? {

@@ -37,11 +37,11 @@ jobs:
             - kubus-ios-gradle-v1-
 
       - run:
-          name: Build KubusShared iosArm64 Framework
+          name: Build simulator and release KubusShared frameworks
           no_output_timeout: 20m
           command: |
             chmod +x gradlew
-            ./gradlew :shared:linkDebugFrameworkIosArm64 --console=plain
+            ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 :shared:linkReleaseFrameworkIosArm64 --console=plain
 
       - save_cache:
           key: kubus-ios-gradle-v1-{{ checksum "build.gradle" }}-{{ checksum "shared/build.gradle.kts" }}
@@ -53,7 +53,31 @@ jobs:
           name: Generate Xcode project
           working_directory: iosApp
           command: |
+            plutil -lint Kubus/Resources/*.lproj/Localizable.strings
             xcodegen generate
+
+      - run:
+          name: Test editor destination on the iOS simulator
+          no_output_timeout: 10m
+          command: |
+            DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+            import json, sys
+            devices = json.load(sys.stdin)["devices"]
+            for runtime in sorted(devices, reverse=True):
+                if ".iOS-" not in runtime: continue
+                version = tuple(map(int, runtime.split(".iOS-")[1].split("-")))
+                if version < (26, 1): continue
+                for device in devices[runtime]:
+                    if device["name"].startswith("iPhone"):
+                        print(device["udid"])
+                        sys.exit()
+            sys.exit("No compatible iPhone simulator found")')
+            xcodebuild test \
+              -project iosApp/Kubus.xcodeproj \
+              -scheme KubusTests \
+              -destination "platform=iOS Simulator,id=$DEVICE" \
+              -parallel-testing-enabled NO \
+              -derivedDataPath /tmp/DerivedData
 
       - run:
           name: Build Unsigned Device App (iphoneos arm64)
@@ -62,7 +86,7 @@ jobs:
             xcodebuild clean build \
               -project iosApp/Kubus.xcodeproj \
               -scheme Kubus \
-              -configuration Debug \
+              -configuration Release \
               -sdk iphoneos \
               -arch arm64 \
               -derivedDataPath /tmp/DerivedData \
@@ -73,7 +97,7 @@ jobs:
       - run:
           name: Package Kubus-unsigned.ipa
           command: |
-            APP_PATH="/tmp/DerivedData/Build/Products/Debug-iphoneos/Kubus.app"
+            APP_PATH="/tmp/DerivedData/Build/Products/Release-iphoneos/Kubus.app"
             if [ ! -d "$APP_PATH" ]; then
               echo "Kubus.app not found at $APP_PATH"
               exit 1

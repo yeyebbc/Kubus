@@ -104,7 +104,7 @@ struct CommentSheetView: View {
                 onPosted()
                 dismiss()
             } else {
-                errorMessage = res.errorMessage ?? "Unable to post comment. Check your connection."
+                errorMessage = res.errorMessage ?? String(localized: "Unable to post comment. Check your connection.")
             }
         } catch {
             errorMessage = error.localizedDescription

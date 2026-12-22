@@ -12,13 +12,7 @@ struct SpaceConflictResolverView: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
 
-    private var mergeResult: ThreeWayMergeResult {
-        store.facade.mergeSpaceConflict(
-            base: entity.baseContent,
-            local: entity.content,
-            remote: entity.conflictRemoteContent ?? entity.content
-        )
-    }
+    @State private var mergeResult: ThreeWayMergeResult?
 
     var body: some View {
         NavigationStack {
@@ -28,7 +22,7 @@ struct SpaceConflictResolverView: View {
                         .font(.subheadline)
                         .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
 
-                    let hunks = mergeResult.hunks
+                    let hunks = mergeResult?.hunks ?? []
                     if let errorMessage { Text(errorMessage).foregroundStyle(KubusColors.error(for: colorScheme)) }
                     ForEach(Array(hunks.enumerated()), id: \.offset) { idx, hunk in
                         if let clean = hunk as? MergeHunk.Clean {
@@ -46,6 +40,14 @@ struct SpaceConflictResolverView: View {
                 .padding(KubusSpacing.lg)
             }
             .background(KubusColors.canvas(for: colorScheme))
+            .onAppear {
+                guard mergeResult == nil else { return }
+                mergeResult = store.facade.mergeSpaceConflict(
+                    base: entity.baseContent,
+                    local: entity.content,
+                    remote: entity.conflictRemoteContent ?? entity.content
+                )
+            }
             .navigationTitle("Resolve Conflict")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -57,7 +59,7 @@ struct SpaceConflictResolverView: View {
                         Task { await applyResolution() }
                     }
                     .fontWeight(.bold)
-                    .disabled(isSaving || store.capabilities(for: .other(entity))?.canEdit != true)
+                    .disabled(isSaving || mergeResult == nil || store.capabilities(for: .other(entity))?.canEdit != true)
                 }
             }
         }
@@ -67,7 +69,7 @@ struct SpaceConflictResolverView: View {
         let selected = choices[index] ?? .bothRemoteFirst
         return VStack(alignment: .leading, spacing: KubusSpacing.sm) {
             KubusStatusBadge(
-                text: "CONFLICT #\(index + 1)",
+                text: String(localized: "Conflict \(index + 1)"),
                 background: KubusColors.error(for: colorScheme),
                 foreground: KubusColors.onError(for: colorScheme)
             )
@@ -96,7 +98,7 @@ struct SpaceConflictResolverView: View {
     }
 
     private func applyResolution() async {
-        guard !isSaving else { return }
+        guard let mergeResult, !isSaving else { return }
         isSaving = true
         defer { isSaving = false }
         var kotlinChoices: [KotlinInt: HunkChoice] = [:]

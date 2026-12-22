@@ -23,7 +23,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.UserData
 import io.github.slopcommunistcooperative.meowmos.data.model.getErrorMessage
 import io.github.slopcommunistcooperative.meowmos.data.model.resolveHomeFeed
 import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
-import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.localized
 import io.github.slopcommunistcooperative.meowmos.data.service.normalizeMemosHost
 import io.github.slopcommunistcooperative.meowmos.data.repository.HunkChoice
 import io.github.slopcommunistcooperative.meowmos.data.repository.resolveDraftResources
@@ -38,7 +38,6 @@ import io.github.slopcommunistcooperative.meowmos.util.MarkdownChecklist
 import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
-import io.github.slopcommunistcooperative.meowmos.util.hasCustomTag
 import io.github.slopcommunistcooperative.meowmos.util.memoMatchesSearch
 import kotlinx.coroutines.flow.first
 
@@ -113,7 +112,7 @@ class IosAppFacade(
 
     suspend fun checkLoginCompatibility(host: String): IosLoginCheckResult {
         return try {
-            val normalizedHost = normalizeHost(host) ?: return IosLoginCheckResult("unsupported", "Invalid server address.")
+            val normalizedHost = normalizeHost(host) ?: return IosLoginCheckResult("unsupported", localized("Invalid server address."))
             when (val res = graph.accountService.checkLoginCompatibility(normalizedHost)) {
                 is AccountService.LoginCompatibility.Supported -> IosLoginCheckResult("supported")
                 is AccountService.LoginCompatibility.Unsupported -> IosLoginCheckResult("unsupported", res.message)
@@ -121,7 +120,7 @@ class IosAppFacade(
                     IosLoginCheckResult("requires_confirmation", res.message)
             }
         } catch (e: Throwable) {
-            IosLoginCheckResult("unsupported", e.message ?: "Unable to connect to server")
+            IosLoginCheckResult("unsupported", e.message ?: localized("Unable to connect to server"))
         }
     }
 
@@ -133,9 +132,9 @@ class IosAppFacade(
         confirmedHttpHost: String? = null,
     ): IosSimpleResult {
         return try {
-            val normalizedHost = normalizeHost(host) ?: return IosSimpleResult(false, "Invalid server address.")
+            val normalizedHost = normalizeHost(host) ?: return IosSimpleResult(false, localized("Invalid server address."))
             if (normalizedHost.startsWith("http://") && confirmedHttpHost != normalizedHost) {
-                return IosSimpleResult(false, "Confirm the HTTP connection before signing in.")
+                return IosSimpleResult(false, localized("Confirm the HTTP connection before signing in."))
             }
             val compatibility = graph.accountService.checkLoginCompatibility(normalizedHost, allowHigherV1Version)
             val accountCase = when (compatibility) {
@@ -195,7 +194,7 @@ class IosAppFacade(
                 else -> IosSimpleResult(false, strings.invalidServer)
             }
         } catch (e: Throwable) {
-            IosSimpleResult(false, e.message ?: "Login failed")
+            IosSimpleResult(false, e.message ?: localized("Login failed"))
         }
     }
 
@@ -225,20 +224,13 @@ class IosAppFacade(
         }
     }
 
-    suspend fun listTags(): List<String> {
-        return when (val res = graph.memoService.getRepository().listTags()) {
-            is ApiResult.Success -> res.data
-            else -> emptyList()
-        }
-    }
-
     suspend fun listSpaces(): IosSpacesResult {
         val remote = graph.accountService.getRemoteRepository() as? MemosV1Repository
             ?: return IosSpacesResult(emptyList())
+        val key = graph.accountService.currentAccount.first()?.accountKey()
         return when (val res = remote.listSpaces()) {
             is ApiResult.Success -> {
-                val key = graph.accountService.currentAccount.first()?.accountKey()
-                if (key != null) {
+                if (key != null && graph.accountService.getRemoteRepository() === remote) {
                     graph.settingsDataStore.updateUserSettings(key) { it.copy(cachedMemoSpaces = res.data) }
                 }
                 IosSpacesResult(res.data)
@@ -299,8 +291,11 @@ class IosAppFacade(
         (graph.memoService.getRepository() as? SyncingRepository)?.refreshCurrentUser()
     }
 
-    suspend fun syncSpace(space: MemoSpace) {
-        (graph.memoService.getRepository() as? SyncingRepository)?.syncSpace(space)
+    @Throws(Exception::class)
+    suspend fun syncSpace(space: MemoSpace, accountKey: String): IosSimpleResult {
+        val repo = graph.memoService.getRepository() as? SyncingRepository
+        if (repo == null || repo.accountKey != accountKey) return IosSimpleResult(false, localized("Account changed."))
+        return repo.syncSpace(space).simpleResult()
     }
 
     fun spaceMemoCapabilities(memo: SpaceMemoEntity, account: Account?): MemoCapabilities =
@@ -354,12 +349,6 @@ class IosAppFacade(
         is ApiResult.Failure -> IosSimpleResult(false, getErrorMessage(strings))
     }
 
-    fun extractTags(markdown: String): List<String> =
-        extractCustomTags(markdown).sorted()
-
-    fun memoHasTag(markdown: String, tag: String): Boolean =
-        hasCustomTag(markdown, tag)
-
     private suspend fun draftResources(accountKey: String, ids: List<String>) =
         resolveDraftResources(accountKey, ids) { graph.database.memoDao().getResourceById(it, accountKey) }
 
@@ -369,7 +358,7 @@ class IosAppFacade(
         check(repo.accountKey == accountKey)
         for (id in resourceIdentifiers) {
             if (draftResources(accountKey, listOf(id)) != null) {
-                check(repo.deleteResource(id) is ApiResult.Success) { "Could not remove the draft photo." }
+                check(repo.deleteResource(id) is ApiResult.Success) { localized("Could not remove the draft photo.") }
             }
         }
     }
@@ -384,7 +373,7 @@ class IosAppFacade(
         resourceIdentifiers: List<String> = emptyList(),
     ): IosSimpleResult {
         val repo = graph.memoService.getRepository()
-        if (repo.accountKey != accountKey) return IosSimpleResult(false, "Account changed.")
+        if (repo.accountKey != accountKey) return IosSimpleResult(false, localized("Account changed."))
         val attached = draftResources(accountKey, resourceIdentifiers)
             ?: return IosSimpleResult(false, strings.resourceNotFound)
         val res = repo.createMemo(
@@ -414,7 +403,7 @@ class IosAppFacade(
         location: MemoLocation? = null,
     ): IosSimpleResult {
         val repo = graph.memoService.getRepository()
-        if (repo.accountKey != accountKey) return IosSimpleResult(false, "Account changed.")
+        if (repo.accountKey != accountKey) return IosSimpleResult(false, localized("Account changed."))
         val additions = draftResources(accountKey, resourceIdentifiers)
             ?: return IosSimpleResult(false, strings.resourceNotFound)
         val res = repo.updateMemo(
@@ -456,7 +445,7 @@ class IosAppFacade(
 
     suspend fun listComments(parentRemoteId: String, pageSize: Int = 50, pageToken: String? = null): IosCommentsResult {
         val remote = graph.accountService.getRemoteRepository()
-            ?: return IosCommentsResult(emptyList(), null, "Offline or local account")
+            ?: return IosCommentsResult(emptyList(), null, localized("Offline or local account"))
         return when (val res = remote.listComments(parentRemoteId, pageSize, pageToken)) {
             is ApiResult.Success -> IosCommentsResult(res.data.first, res.data.second, null)
             else -> IosCommentsResult(emptyList(), null, res.getErrorMessage(strings))
@@ -470,7 +459,7 @@ class IosAppFacade(
         space: String?,
     ): IosSimpleResult {
         val remote = graph.accountService.getRemoteRepository()
-            ?: return IosSimpleResult(false, "Comments require a server connection")
+            ?: return IosSimpleResult(false, localized("Comments require a server connection"))
         return when (val res = remote.createComment(parentRemoteId, content, visibility, space)) {
             is ApiResult.Success -> IosSimpleResult(true)
             else -> IosSimpleResult(false, res.getErrorMessage(strings))

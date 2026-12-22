@@ -3,7 +3,7 @@ import KubusShared
 import NaturalLanguage
 import Charts
 
-private struct ActivityStats {
+struct ActivityStats {
     let days: [Date: [MemoEntity]]
     let monthly: [Int]
     let dailyStreak: Int
@@ -80,10 +80,10 @@ private struct WordCount: View {
 }
 
 struct InsightsPreview: View {
-    let memos: [MemoEntity]
+    let store: KubusAppStore
 
     var body: some View {
-        let stats = ActivityStats(memos)
+        let stats = store.activityStats
         VStack(alignment: .leading, spacing: 12) {
             Text("Insights").font(.headline)
             HStack(alignment: .bottom, spacing: 24) {
@@ -93,7 +93,7 @@ struct InsightsPreview: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Label("\(stats.days.count) Days", systemImage: "calendar")
-                    Label { WordCount(memos: memos) } icon: { Image(systemName: "text.quote") }
+                    Label { WordCount(memos: store.memos) } icon: { Image(systemName: "text.quote") }
                 }
             }
             .font(.subheadline)
@@ -114,7 +114,7 @@ struct InsightsView: View {
     private let calendar = Calendar.current
 
     var body: some View {
-        let stats = ActivityStats(store.memos)
+        let stats = store.activityStats
         List {
             Section("Streaks") {
                 LabeledContent("Current Streak", value: String(localized: "\(stats.currentStreak) Days"))

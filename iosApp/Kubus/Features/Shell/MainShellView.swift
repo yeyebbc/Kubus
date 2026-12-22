@@ -43,6 +43,34 @@ struct MainShellView: View {
                     }
                 }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let message = store.visibleError {
+                errorCard(message)
+                    .padding(.horizontal, KubusSpacing.lg)
+            }
+        }
+    }
+
+    private func errorCard(_ message: String) -> some View {
+        HStack(spacing: KubusSpacing.sm) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(KubusColors.error(for: scheme))
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(KubusColors.ink(for: scheme))
+            Spacer()
+            Button {
+                store.dismissError()
+            } label: {
+                Image(systemName: "xmark")
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Dismiss message")
+        }
+        .padding(.leading, KubusSpacing.md)
+        .padding(.vertical, KubusSpacing.xs)
+        .background(KubusColors.cardSurface(for: scheme))
+        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
     }
 
     private var library: some View {
@@ -52,7 +80,7 @@ struct MainShellView: View {
         return List {
             Section {
                 Button { path.append(.insights) } label: {
-                    InsightsPreview(memos: store.memos)
+                    InsightsPreview(store: store)
                 }
                 Button { path.append(.places) } label: {
                     PlacesPreview(places: places)

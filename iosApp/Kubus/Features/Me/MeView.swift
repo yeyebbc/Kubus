@@ -25,7 +25,7 @@ struct MeView: View {
                         }
                         Spacer()
                         KubusStatusBadge(
-                            text: current is Account.Local ? "LOCAL" : "REMOTE",
+                            text: current is Account.Local ? String(localized: "LOCAL") : String(localized: "REMOTE"),
                             background: current is Account.Local
                                 ? KubusColors.cardSurfaceElevated(for: colorScheme)
                                 : KubusColors.primary(for: colorScheme),

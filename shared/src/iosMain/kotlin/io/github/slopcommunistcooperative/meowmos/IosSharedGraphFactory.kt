@@ -7,7 +7,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEnt
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
 import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
-import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.IosAppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.IosFileStorage
 import io.github.slopcommunistcooperative.meowmos.data.platform.IosHttpClientFactory
 import io.github.slopcommunistcooperative.meowmos.data.platform.IosKubusLogger
@@ -42,7 +42,7 @@ class KubusFlowHandle(
 object IosSharedGraphFactory {
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    fun create(strings: AppStrings = DefaultAppStrings): KubusSharedGraph {
+    fun create(strings: AppStrings = IosAppStrings): KubusSharedGraph {
         val baseDir = IosFileStorage.defaultAppSupportDirectory()
         val database = createKubusDatabase("$baseDir/${KubusDatabase.DATABASE_NAME}.db")
         val settingsDataStore = createSettingsDataStore { "$baseDir/settings_v3.json".toPath() }

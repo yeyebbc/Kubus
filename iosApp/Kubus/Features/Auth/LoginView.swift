@@ -151,7 +151,7 @@ struct LoginView: View {
                     return
                 }
                 if check.status == "unsupported" {
-                    errorMessage = check.message ?? "Unsupported Memos server version."
+                    errorMessage = check.message ?? String(localized: "Unsupported Memos server version.")
                     return
                 }
             }
@@ -165,7 +165,7 @@ struct LoginView: View {
             if result.success {
                 if isModal { dismiss() }
             } else {
-                errorMessage = result.errorMessage ?? "Sign in failed."
+                errorMessage = result.errorMessage ?? String(localized: "Sign in failed.")
             }
         } catch {
             errorMessage = error.localizedDescription

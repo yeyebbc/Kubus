@@ -152,8 +152,10 @@ struct SearchView: View {
             query: trimmedQuery,
             includeArchived: false
         )
-        let ownRemoteIds = Set(store.memos.compactMap { $0.remoteId })
-        let otherSpaceCandidates = store.allSpaceMemos.filter { !ownRemoteIds.contains($0.remoteId) }
+        let otherSpaceCandidates = store.libraryItems.compactMap { item -> SpaceMemoEntity? in
+            if case .other(let memo) = item { return memo }
+            return nil
+        }
         let spaceHits: [SpaceMemoEntity]
         if trimmedQuery.isEmpty {
             spaceHits = otherSpaceCandidates
@@ -177,20 +179,7 @@ struct SearchView: View {
     }
 
     private var attachmentResults: [KubusAttachmentItem] {
-        var byId: [String: KubusAttachmentItem] = [:]
-        for resource in store.resources {
-            let item = KubusAttachmentItem(resource: resource)
-            byId[item.id] = item
-        }
-        for entity in store.allSpaceMemos {
-            for resource in entity.parsedResources {
-                let item = KubusAttachmentItem(resource: resource)
-                if byId[item.id] == nil {
-                    byId[item.id] = item
-                }
-            }
-        }
-        let allItems = byId.values.filter { item in
+        let allItems = store.searchableAttachments.filter { item in
             switch suggestion {
             case .photos: item.isImage
             case .videos:
@@ -200,12 +189,12 @@ struct SearchView: View {
             }
         }
         guard !trimmedQuery.isEmpty else {
-            return allItems.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+            return allItems
         }
         return allItems.filter { item in
             item.filename.localizedCaseInsensitiveContains(trimmedQuery)
                 || (item.mimeType?.localizedCaseInsensitiveContains(trimmedQuery) ?? false)
-        }.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+        }
     }
 
     var body: some View {
