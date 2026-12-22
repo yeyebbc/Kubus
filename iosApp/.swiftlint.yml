@@ -1,0 +1,15 @@
+included:
+  - Kubus
+  - KubusTests
+
+only_rules:
+  - duplicate_conditions
+  - duplicate_imports
+  - duplicated_key_in_dictionary_literal
+  - empty_xctest_method
+  - force_cast
+  - force_try
+  - force_unwrapping
+  - identical_operands
+  - unused_optional_binding
+  - unused_setter_value

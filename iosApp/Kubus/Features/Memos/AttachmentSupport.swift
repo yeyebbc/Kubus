@@ -24,7 +24,7 @@ struct KubusAttachmentItem: Identifiable, Hashable {
 
     init(resource: ResourceEntity) {
         self.id = resource.identifier
-        self.filename = resource.filename
+        self.filename = AttachmentFile.displayName(resource.filename, mimeType: resource.mimeType)
         self.mimeType = resource.mimeType
         self.uri = resource.uri
         self.localUri = resource.localUri
@@ -32,7 +32,7 @@ struct KubusAttachmentItem: Identifiable, Hashable {
 
     init(resource: Resource) {
         self.id = resource.remoteId
-        self.filename = resource.filename
+        self.filename = AttachmentFile.displayName(resource.filename, mimeType: resource.mimeType)
         self.mimeType = resource.mimeType
         self.uri = resource.uri
         self.localUri = resource.localUri
@@ -148,10 +148,8 @@ final class KubusAttachmentLoader {
         }
         guard let data = await loadData(for: item, session: session), !Task.isCancelled else { return AttachmentPreview() }
         let image = item.isImage ? UIImage(data: data) : nil
-        let name = (item.filename as NSString).lastPathComponent
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)_\(name)")
         do {
-            try data.write(to: file, options: [.atomic, .completeFileProtection])
+            let file = try AttachmentFile.writeTemporaryCopy(data, named: item.filename)
             return AttachmentPreview(image: image, file: file, temporary: true)
         } catch {
             return AttachmentPreview(image: image)

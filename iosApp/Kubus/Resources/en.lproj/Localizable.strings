@@ -1,7 +1,6 @@
 /* Tabs & Shell */
 "Memos" = "Memos";
 "Gallery" = "Gallery";
-"Me" = "Me";
 "New Memo" = "New Memo";
 "Personal" = "Personal";
 
@@ -10,8 +9,6 @@
 "Tap New Memo to capture your first note." = "Tap New Memo to capture your first note.";
 "No Notes in %@" = "No Notes in %@";
 "Pull to refresh or post a shared note to this Space." = "Pull to refresh or post a shared note to this Space.";
-"Sync" = "Sync";
-"Syncing…" = "Syncing…";
 "PINNED" = "PINNED";
 "LOCAL" = "LOCAL";
 "PENDING" = "PENDING";
@@ -64,12 +61,12 @@
 "Search" = "Search";
 "Search notes and attachments" = "Search notes and attachments";
 "All" = "All";
-"Space" = "Space";
 "ARCHIVED" = "ARCHIVED";
 "Done" = "Done";
 "No Results" = "No Results";
 
 /* Gallery & Lightbox */
+"Attachment" = "Attachment";
 "No Attachments" = "No Attachments";
 "Images and files attached to your memos will appear here." = "Images and files attached to your memos will appear here.";
 "Unable to Load Image" = "Unable to Load Image";
@@ -87,7 +84,6 @@
 "Continue Anyway" = "Continue Anyway";
 "Local Account" = "Local Account";
 "On-device only" = "On-device only";
-"Sync Status" = "Sync Status";
 "Sync Now" = "Sync Now";
 "Accounts" = "Accounts";
 "About Kubus" = "About Kubus";
@@ -122,7 +118,6 @@
 "Longest Daily Streak" = "Longest Daily Streak";
 "Longest Weekly Streak" = "Longest Weekly Streak";
 "Stats" = "Stats";
-"Words" = "Words";
 "Days With Memos" = "Days With Memos";
 "Calendar" = "Calendar";
 "Previous Month" = "Previous Month";
@@ -216,7 +211,6 @@
 "Login failed" = "Login failed";
 "Could not remove the draft photo." = "Could not remove the draft photo.";
 "Account changed." = "Account changed.";
-"Offline or local account" = "Offline or local account";
 "Comments require a server connection" = "Comments require a server connection";
 "Unsupported Memos server version." = "Unsupported Memos server version.";
 "Sign in failed." = "Sign in failed.";

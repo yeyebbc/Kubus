@@ -34,7 +34,13 @@ Kubus is an independent fork of [Moe Memos Android](https://github.com/mudkipme/
 
 ## Development
 
-Kubus is built with Kotlin and Jetpack Compose.
+Android uses Jetpack Compose and iOS uses SwiftUI. Both apps use the Kotlin Multiplatform core in `:shared`.
+
+### iOS checks
+
+Run `bash iosApp/lint.sh` on macOS to check the app and its tests with the same SwiftLint rules as CircleCI. The script uses SwiftLint 0.65.1 or downloads and verifies that release for the current run.
+
+CircleCI selects Xcode 27.1.0 in [its macOS image](.circleci/config.yml). The [XcodeGen project](iosApp/project.yml) tracks the same major and minor version for project and scheme upgrade metadata. The minimum supported iOS and iPadOS version remains 26.1.
 
 ### Signing GitHub releases
 

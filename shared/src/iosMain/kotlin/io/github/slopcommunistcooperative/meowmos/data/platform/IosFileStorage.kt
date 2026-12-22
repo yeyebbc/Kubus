@@ -1,6 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.platform
 
 import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
+import io.github.slopcommunistcooperative.meowmos.util.AttachmentFilename
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -57,7 +58,7 @@ class IosFileStorage(
     }
 
     override fun saveBytes(accountKey: String, content: ByteArray, filename: String): PlatformUri {
-        val safeFilename = filename.replace("/", "_")
+        val safeFilename = AttachmentFilename.storageName(filename)
         val destPath = "${ensureAccountDir(accountKey)}/$safeFilename"
         val nsData = content.toNSData()
         val options = NSDataWritingAtomic or NSDataWritingFileProtectionComplete

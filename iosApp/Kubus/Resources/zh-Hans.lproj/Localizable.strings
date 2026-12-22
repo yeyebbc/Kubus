@@ -1,7 +1,6 @@
 /* Tabs & Shell */
 "Memos" = "笔记";
 "Gallery" = "画廊";
-"Me" = "我的";
 "New Memo" = "写笔记";
 "Personal" = "个人";
 
@@ -10,8 +9,6 @@
 "Tap New Memo to capture your first note." = "点击「写笔记」记录你的第一条想法。";
 "No Notes in %@" = "「%@」暂无笔记";
 "Pull to refresh or post a shared note to this Space." = "下拉刷新，或在此空间发布一条共享笔记。";
-"Sync" = "同步";
-"Syncing…" = "正在同步…";
 "PINNED" = "置顶";
 "LOCAL" = "本地";
 "PENDING" = "待同步";
@@ -64,12 +61,12 @@
 "Search" = "搜索";
 "Search notes and attachments" = "搜索笔记与附件";
 "All" = "全部";
-"Space" = "空间";
 "ARCHIVED" = "已归档";
 "Done" = "完成";
 "No Results" = "未找到结果";
 
 /* Gallery & Lightbox */
+"Attachment" = "附件";
 "No Attachments" = "暂无附件";
 "Images and files attached to your memos will appear here." = "笔记中的图片和文件附件会显示在这里。";
 "Unable to Load Image" = "无法加载图片";
@@ -87,7 +84,6 @@
 "Continue Anyway" = "仍然继续";
 "Local Account" = "本地账号";
 "On-device only" = "仅保存在本机";
-"Sync Status" = "同步状态";
 "Sync Now" = "立即同步";
 "Accounts" = "账号管理";
 "About Kubus" = "关于 Kubus";
@@ -122,7 +118,6 @@
 "Longest Daily Streak" = "最长连续天数";
 "Longest Weekly Streak" = "最长连续周数";
 "Stats" = "统计";
-"Words" = "词数";
 "Days With Memos" = "记录天数";
 "Calendar" = "日历";
 "Previous Month" = "上个月";
@@ -216,7 +211,6 @@
 "Login failed" = "登录失败";
 "Could not remove the draft photo." = "无法移除草稿中的照片。";
 "Account changed." = "当前账号已切换。";
-"Offline or local account" = "当前离线或正在使用本地账号";
 "Comments require a server connection" = "连接服务器后才能发表评论";
 "Unsupported Memos server version." = "不支持此 Memos 服务器版本。";
 "Sign in failed." = "登录失败。";

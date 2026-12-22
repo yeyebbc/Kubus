@@ -3,7 +3,8 @@ options:
   bundleIdPrefix: io.github.slopcommunistcooperative
   deploymentTarget:
     iOS: "26.1"
-  xcodeVersion: "26.0"
+  # XcodeGen upgrade metadata follows the major.minor of the CircleCI Xcode image.
+  xcodeVersion: "27.1"
   createIntermediateGroups: true
 
 settings:
@@ -57,6 +58,7 @@ targets:
       - Kubus/State/StoragePolicy.swift
       - Kubus/State/ListRefresh.swift
       - Kubus/Features/Shell/ActivityStats.swift
+      - Kubus/Features/Memos/AttachmentFile.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

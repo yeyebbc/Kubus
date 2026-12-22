@@ -31,6 +31,10 @@ jobs:
             fi
             xcodegen --version
 
+      - run:
+          name: Lint iOS app and test sources
+          command: bash iosApp/lint.sh
+
       - restore_cache:
           keys:
             - kubus-ios-gradle-v1-{{ checksum "build.gradle" }}-{{ checksum "shared/build.gradle.kts" }}
@@ -57,7 +61,7 @@ jobs:
             xcodegen generate
 
       - run:
-          name: Test editor destination on the iOS simulator
+          name: Run Kubus tests on the iOS simulator
           no_output_timeout: 10m
           command: |
             DEVICE=$(xcrun simctl list devices available -j | python3 -c '
