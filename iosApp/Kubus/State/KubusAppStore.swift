@@ -41,7 +41,11 @@ final class KubusAppStore {
 
     var accounts: [Account] = []
     var currentAccount: Account? = nil
-    var memos: [MemoEntity] = []
+    private var observedMemos: [MemoEntity] = []
+    var memos: [MemoEntity] {
+        guard observedMemos.first?.accountKey == currentAccountKey else { return [] }
+        return observedMemos
+    }
     var archivedMemos: [MemoEntity] = []
     var spaces: [MemoSpace] = []
     var selectedSpace: MemoSpace? = nil
@@ -87,24 +91,11 @@ final class KubusAppStore {
         currentAccount?.accountKey() ?? ""
     }
 
-    var activeAccessToken: String? {
-        if let token = facade.activeAccessToken(), !token.isEmpty {
-            return token
-        }
-        if let info = currentAccount?.getAccountInfo(), !info.accessToken.isEmpty {
-            return info.accessToken
-        }
-        return nil
-    }
+    var activeHost: String? { currentAccount?.getAccountInfo()?.host }
 
-    var activeHost: String? {
-        if let host = facade.activeHost(), !host.isEmpty {
-            return host
-        }
-        if let info = currentAccount?.getAccountInfo(), !info.host.isEmpty {
-            return info.host
-        }
-        return nil
+    var attachmentSession: AttachmentSession {
+        let info = currentAccount?.getAccountInfo()
+        return AttachmentSession(accountKey: currentAccountKey, host: info?.host, token: info?.accessToken)
     }
 
     var libraryItems: [SpaceFeedItem] {
@@ -211,6 +202,9 @@ final class KubusAppStore {
                     self.selectedSpace = nil
                     self.selectedTag = nil
                     self.spaces = []
+                    self.resources = []
+                    self.archivedMemos = []
+                    KubusAttachmentLoader.shared.clearCache()
                     if self.isRemoteAccount {
                         Task { try? await self.facade.refreshCurrentUser() }
                     }
@@ -228,7 +222,7 @@ final class KubusAppStore {
         )
         handles.append(
             facade.watchMemos { [weak self] list in
-                self?.memos = list
+                self?.observedMemos = list
             }
         )
         handles.append(
@@ -323,13 +317,15 @@ final class KubusAppStore {
     }
 
     func loadArchivedMemos() async {
-        if let items = try? await facade.listArchivedMemos() {
+        let key = currentAccountKey
+        if let items = try? await facade.listArchivedMemos(), key == currentAccountKey {
             archivedMemos = items
         }
     }
 
     func loadResources() async {
-        if let res = try? await facade.listResources() {
+        let key = currentAccountKey
+        if let res = try? await facade.listResources(), key == currentAccountKey {
             resources = res.resources
         }
     }

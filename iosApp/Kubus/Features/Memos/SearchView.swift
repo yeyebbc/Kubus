@@ -237,8 +237,7 @@ struct SearchView: View {
         .fullScreenCover(item: $selectedAttachment) { item in
             AttachmentLightboxView(
                 item: item,
-                accessToken: store.activeAccessToken,
-                activeHost: store.activeHost
+                session: store.attachmentSession
             )
         }
     }
@@ -400,8 +399,7 @@ struct SearchView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         AttachmentThumbnail(
                             item: item,
-                            accessToken: store.activeAccessToken,
-                            activeHost: store.activeHost,
+                            session: store.attachmentSession,
                             height: 108
                         )
                         Text(item.filename)

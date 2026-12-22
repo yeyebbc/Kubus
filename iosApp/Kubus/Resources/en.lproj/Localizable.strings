@@ -165,3 +165,29 @@
 "Show on Map" = "Show on Map";
 "Visibility" = "Visibility";
 "Members Only" = "Members Only";
+
+/* Sign-in, account removal and drafts */
+"Connect over HTTP?" = "Connect over HTTP?";
+"Continue over HTTP" = "Continue over HTTP";
+"%@ uses an unencrypted connection. Anyone monitoring this network could read your access token and memos. Use HTTPS if available." = "%@ uses an unencrypted connection. Anyone monitoring this network could read your access token and memos. Use HTTPS if available.";
+"Enter a server address such as https://memos.example.com." = "Enter a server address such as https://memos.example.com.";
+"Remove account?" = "Remove account?";
+"Remove Account" = "Remove Account";
+"All memos, drafts and attachments in %@ will be permanently deleted from this device." = "All memos, drafts and attachments in %@ will be permanently deleted from this device.";
+"Removing %@ (%@) deletes downloads, drafts and unsynced changes from this device. Memos on the server are kept." = "Removing %@ (%@) deletes downloads, drafts and unsynced changes from this device. Memos on the server are kept.";
+"Account removal error" = "Account removal error";
+"OK" = "OK";
+"Importing photo…" = "Importing photo…";
+"Unsaved changes" = "Unsaved changes";
+"Save Draft" = "Save Draft";
+"Discard Changes" = "Discard Changes";
+"Keep Editing" = "Keep Editing";
+"Memo changed since this draft was saved" = "Memo changed since this draft was saved";
+"Review Draft" = "Review Draft";
+"Discard Draft" = "Discard Draft";
+"Review the draft before saving. Saving will replace the current memo text." = "Review the draft before saving. Saving will replace the current memo text.";
+"Could not open the draft. Keep the editor open and try again." = "Could not open the draft. Keep the editor open and try again.";
+"Could not save the draft. Check available storage and try again." = "Could not save the draft. Check available storage and try again.";
+"Memo saved. Could not clear the draft." = "Memo saved. Could not clear the draft.";
+"Could not read this photo. Choose another image." = "Could not read this photo. Choose another image.";
+"Could not attach the photo. Check available storage and try again." = "Could not attach the photo. Check available storage and try again.";

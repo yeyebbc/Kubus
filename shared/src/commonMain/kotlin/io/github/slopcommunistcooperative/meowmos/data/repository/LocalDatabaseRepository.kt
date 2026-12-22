@@ -26,7 +26,7 @@ class LocalDatabaseRepository(
     private val account: Account.Local = Account.Local(),
     private val strings: AppStrings = DefaultAppStrings,
 ) : AbstractMemoRepository() {
-    private val accountKey = account.accountKey()
+    internal override val accountKey = account.accountKey()
 
     override fun observeMemos(): Flow<List<MemoEntity>> {
         return memoDao.observeAllMemos(accountKey).map { memos ->
@@ -108,6 +108,7 @@ class LocalDatabaseRepository(
         deferPush: Boolean,
         location: MemoLocationChange?,
         space: String?,
+        appendResources: Boolean,
     ): ApiResult<MemoEntity> {
         return try {
             val existingMemo = memoDao.getMemoById(identifier, accountKey)
@@ -127,7 +128,7 @@ class LocalDatabaseRepository(
             memoDao.insertMemo(updatedMemo)
 
             if (resources != null) {
-                val existingResources = memoDao.getMemoResources(identifier, accountKey)
+                val existingResources = if (appendResources) emptyList() else memoDao.getMemoResources(identifier, accountKey)
                 val incomingIds = resources.mapTo(hashSetOf()) { it.identifier }
                 existingResources.forEach { existing ->
                     if (existing.identifier !in incomingIds) {
@@ -231,7 +232,8 @@ class LocalDatabaseRepository(
         filename: String,
         mimeType: String?,
         contentUri: PlatformUri,
-        memoIdentifier: String?
+        memoIdentifier: String?,
+        deferUpload: Boolean,
     ): ApiResult<ResourceEntity> {
         return try {
             val uri = fileStorage.saveFromUri(

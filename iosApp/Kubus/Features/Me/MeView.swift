@@ -7,6 +7,10 @@ struct MeView: View {
 
     @State private var showingAddAccount: Bool = false
 
+    @State private var accountToRemove: Account?
+    @State private var removalError: String?
+    @State private var isRemoving = false
+
     var body: some View {
         Form {
             if let current = store.currentAccount {
@@ -72,13 +76,14 @@ struct MeView: View {
                             }
                         }
                     }
-                    .swipeActions(edge: .trailing) {
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if store.accounts.count > 1 {
-                            Button(role: .destructive) {
-                                Task { try? await store.facade.removeAccount(accountKey: account.accountKey()) }
+                            Button {
+                                accountToRemove = account
                             } label: {
                                 Label("Remove", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                     }
                 }
@@ -99,9 +104,48 @@ struct MeView: View {
                 LabeledContent("Design", value: "Kubus Color × Liquid Glass")
             }
         }
+        .disabled(isRemoving)
         .navigationTitle("Settings")
+        .confirmationDialog("Remove account?", isPresented: Binding(
+            get: { accountToRemove != nil },
+            set: { if !$0 { accountToRemove = nil } }
+        ), titleVisibility: .visible, presenting: accountToRemove) { account in
+            Button("Remove Account", role: .destructive) {
+                Task { await removeAccount(account) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { account in
+            if account is Account.Local {
+                Text("All memos, drafts and attachments in \(accountTitle(account)) will be permanently deleted from this device.")
+            } else {
+                Text("Removing \(accountTitle(account)) (\(accountSubtitle(account))) deletes downloads, drafts and unsynced changes from this device. Memos on the server are kept.")
+            }
+        }
+        .alert("Account removal error", isPresented: Binding(
+            get: { removalError != nil },
+            set: { if !$0 { removalError = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(removalError ?? "")
+        }
         .sheet(isPresented: $showingAddAccount) {
             LoginView(store: store, isModal: true)
+        }
+    }
+
+    private func removeAccount(_ account: Account) async {
+        let key = account.accountKey()
+        guard !isRemoving, store.accounts.count > 1,
+              store.accounts.contains(where: { $0.accountKey() == key }) else { return }
+        isRemoving = true
+        defer { isRemoving = false }
+        do {
+            try await store.facade.removeAccount(accountKey: key)
+            try MemoDraft.removeAll(accountKey: key)
+            KubusAttachmentLoader.shared.clearCache()
+        } catch {
+            removalError = error.localizedDescription
         }
     }
 

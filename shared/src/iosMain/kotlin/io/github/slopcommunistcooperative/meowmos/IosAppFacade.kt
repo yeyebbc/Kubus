@@ -24,8 +24,9 @@ import io.github.slopcommunistcooperative.meowmos.data.model.getErrorMessage
 import io.github.slopcommunistcooperative.meowmos.data.model.resolveHomeFeed
 import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
-import io.github.slopcommunistcooperative.meowmos.data.platform.IosHttpClientFactory
+import io.github.slopcommunistcooperative.meowmos.data.service.normalizeMemosHost
 import io.github.slopcommunistcooperative.meowmos.data.repository.HunkChoice
+import io.github.slopcommunistcooperative.meowmos.data.repository.resolveDraftResources
 import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Repository
 import io.github.slopcommunistcooperative.meowmos.data.repository.SpaceMemoConflictMerger
 import io.github.slopcommunistcooperative.meowmos.data.repository.SyncingRepository
@@ -108,15 +109,12 @@ class IosAppFacade(
     fun watchSyncStatus(onEach: (SyncStatus) -> Unit): KubusFlowHandle =
         IosSharedGraphFactory.watchSyncStatus(graph, onEach)
 
-    fun activeAccessToken(): String? =
-        (graph.httpClientFactory as? IosHttpClientFactory)?.activeAccessToken
-
-    fun activeHost(): String? =
-        (graph.httpClientFactory as? IosHttpClientFactory)?.activeHost
+    fun normalizeHost(raw: String): String? = normalizeMemosHost(raw)
 
     suspend fun checkLoginCompatibility(host: String): IosLoginCheckResult {
         return try {
-            when (val res = graph.accountService.checkLoginCompatibility(host)) {
+            val normalizedHost = normalizeHost(host) ?: return IosLoginCheckResult("unsupported", "Invalid server address.")
+            when (val res = graph.accountService.checkLoginCompatibility(normalizedHost)) {
                 is AccountService.LoginCompatibility.Supported -> IosLoginCheckResult("supported")
                 is AccountService.LoginCompatibility.Unsupported -> IosLoginCheckResult("unsupported", res.message)
                 is AccountService.LoginCompatibility.RequiresConfirmation ->
@@ -132,9 +130,13 @@ class IosAppFacade(
         accessToken: String,
         accountLabel: String = "",
         allowHigherV1Version: Boolean = false,
+        confirmedHttpHost: String? = null,
     ): IosSimpleResult {
         return try {
-            val normalizedHost = normalizeHost(host)
+            val normalizedHost = normalizeHost(host) ?: return IosSimpleResult(false, "Invalid server address.")
+            if (normalizedHost.startsWith("http://") && confirmedHttpHost != normalizedHost) {
+                return IosSimpleResult(false, "Confirm the HTTP connection before signing in.")
+            }
             val compatibility = graph.accountService.checkLoginCompatibility(normalizedHost, allowHigherV1Version)
             val accountCase = when (compatibility) {
                 is AccountService.LoginCompatibility.Supported -> compatibility.accountCase
@@ -210,6 +212,7 @@ class IosAppFacade(
         graph.accountService.switchAccount(accountKey)
     }
 
+    @Throws(Exception::class)
     suspend fun removeAccount(accountKey: String) {
         graph.accountService.removeAccount(accountKey)
     }
@@ -357,7 +360,23 @@ class IosAppFacade(
     fun memoHasTag(markdown: String, tag: String): Boolean =
         hasCustomTag(markdown, tag)
 
+    private suspend fun draftResources(accountKey: String, ids: List<String>) =
+        resolveDraftResources(accountKey, ids) { graph.database.memoDao().getResourceById(it, accountKey) }
+
+    @Throws(Exception::class)
+    suspend fun discardDraftResources(accountKey: String, resourceIdentifiers: List<String>) {
+        val repo = graph.memoService.getRepository()
+        check(repo.accountKey == accountKey)
+        for (id in resourceIdentifiers) {
+            if (draftResources(accountKey, listOf(id)) != null) {
+                check(repo.deleteResource(id) is ApiResult.Success) { "Could not remove the draft photo." }
+            }
+        }
+    }
+
+    @Throws(Exception::class)
     suspend fun createMemo(
+        accountKey: String,
         content: String,
         visibility: MemoVisibility,
         spaceName: String?,
@@ -365,8 +384,9 @@ class IosAppFacade(
         resourceIdentifiers: List<String> = emptyList(),
     ): IosSimpleResult {
         val repo = graph.memoService.getRepository()
-        val allResources = (repo.listResources() as? ApiResult.Success)?.data.orEmpty()
-        val attached = allResources.filter { it.identifier in resourceIdentifiers }
+        if (repo.accountKey != accountKey) return IosSimpleResult(false, "Account changed.")
+        val attached = draftResources(accountKey, resourceIdentifiers)
+            ?: return IosSimpleResult(false, strings.resourceNotFound)
         val res = repo.createMemo(
             content = content,
             visibility = visibility,
@@ -381,7 +401,10 @@ class IosAppFacade(
         }
     }
 
+    @Throws(Exception::class)
     suspend fun updateMemo(
+        accountKey: String,
+        resourceIdentifiers: List<String>,
         identifier: String,
         content: String?,
         visibility: MemoVisibility?,
@@ -391,8 +414,13 @@ class IosAppFacade(
         location: MemoLocation? = null,
     ): IosSimpleResult {
         val repo = graph.memoService.getRepository()
+        if (repo.accountKey != accountKey) return IosSimpleResult(false, "Account changed.")
+        val additions = draftResources(accountKey, resourceIdentifiers)
+            ?: return IosSimpleResult(false, strings.resourceNotFound)
         val res = repo.updateMemo(
             identifier = identifier,
+            resources = additions.ifEmpty { null },
+            appendResources = true,
             content = content,
             visibility = visibility,
             tags = content?.let { extractCustomTags(it).toList() },
@@ -456,12 +484,17 @@ class IosAppFacade(
         }
     }
 
+    @Throws(Exception::class)
     suspend fun createResourceFromFile(
+        accountKey: String,
         filename: String,
         mimeType: String?,
         fileUrlString: String,
     ): ResourceEntity? {
-        val res = graph.memoService.getRepository().createResource(
+        val repo = graph.memoService.getRepository()
+        check(repo.accountKey == accountKey)
+        val res = repo.createResource(
+            deferUpload = true,
             filename = filename,
             mimeType = mimeType,
             contentUri = PlatformUri(fileUrlString),
@@ -494,14 +527,4 @@ class IosAppFacade(
         mergeResult: ThreeWayMergeResult,
         choices: Map<Int, HunkChoice>,
     ): String = mergeResult.resolve(choices, HunkChoice.BOTH_REMOTE_FIRST)
-
-    private fun normalizeHost(raw: String): String {
-        val trimmed = raw.trim()
-        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-            trimmed
-        } else {
-            "https://$trimmed"
-        }
-        return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
-    }
 }

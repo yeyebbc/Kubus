@@ -39,51 +39,46 @@ struct KubusAttachmentItem: Identifiable, Hashable {
     }
 }
 
+struct AttachmentSession {
+    let accountKey: String
+    let host: String?
+    let token: String?
+}
+
 @MainActor
 final class KubusAttachmentLoader {
     static let shared = KubusAttachmentLoader()
 
     private let imageCache = NSCache<NSString, UIImage>()
 
+    private let client: URLSession
+
     private init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        client = URLSession(configuration: config)
         imageCache.countLimit = 120
+        imageCache.totalCostLimit = 64 * 1024 * 1024
     }
 
-    func resolveURL(for item: KubusAttachmentItem, activeHost: String?) -> URL? {
+    func clearCache() {
+        imageCache.removeAllObjects()
+    }
+
+    private func resolveURL(for item: KubusAttachmentItem, activeHost: String?) -> URL? {
         if let local = item.localUri, !local.isEmpty {
-            if let fileUrl = URL(string: local), fileUrl.isFileURL,
-               FileManager.default.fileExists(atPath: fileUrl.path) {
-                return fileUrl
-            }
-            if FileManager.default.fileExists(atPath: local) {
-                return URL(fileURLWithPath: local)
+            let file = local.hasPrefix("/") ? URL(fileURLWithPath: local) : URL(string: local)
+            if let file, file.isFileURL, FileManager.default.fileExists(atPath: file.path) {
+                return file
             }
         }
         let raw = item.uri.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !raw.isEmpty else { return nil }
-        if let direct = makeEncodedURL(raw), direct.scheme != nil {
-            return direct
-        }
-        if let host = activeHost, let hostUrl = URL(string: host) {
-            if let relative = URL(string: raw, relativeTo: hostUrl)?.absoluteURL {
-                return relative
-            }
-            if let encoded = raw.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-               let relative = URL(string: encoded, relativeTo: hostUrl)?.absoluteURL {
-                return relative
-            }
-        }
-        return makeEncodedURL(raw)
-    }
-
-    private func makeEncodedURL(_ raw: String) -> URL? {
-        if let direct = URL(string: raw) {
-            return direct
-        }
-        if let encoded = raw.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) {
-            return URL(string: encoded)
-        }
-        return nil
+        let base = activeHost.flatMap { URL(string: $0) }
+        guard !raw.isEmpty, let url = URL(string: raw, relativeTo: base)?.absoluteURL,
+              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
     }
 
     private func effectivePort(for url: URL) -> Int? {
@@ -97,73 +92,64 @@ final class KubusAttachmentLoader {
 
     func loadData(
         for item: KubusAttachmentItem,
-        accessToken: String?,
-        activeHost: String?
+        session: AttachmentSession
     ) async -> Data? {
-        guard let url = resolveURL(for: item, activeHost: activeHost) else {
-            NSLog("[KubusAttachment] invalid URL for id=%@ uri=%@ localUri=%@", item.id, item.uri, item.localUri ?? "nil")
+        guard let url = resolveURL(for: item, activeHost: session.host) else {
             return nil
         }
         if url.isFileURL {
             return try? Data(contentsOf: url)
         }
         var request = URLRequest(url: url)
-        if let token = accessToken, !token.isEmpty,
-           let host = activeHost, let hostUrl = URL(string: host),
+        if let token = session.token, !token.isEmpty,
+           let host = session.host, let hostUrl = URL(string: host),
+           url.scheme?.lowercased() == hostUrl.scheme?.lowercased(),
            url.host?.lowercased() == hostUrl.host?.lowercased(),
            effectivePort(for: url) == effectivePort(for: hostUrl) {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await client.data(for: request)
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                NSLog("[KubusAttachment] HTTP %ld for url=%@", http.statusCode, url.absoluteString)
                 return nil
             }
             return data
         } catch {
-            NSLog("[KubusAttachment] error=%@ url=%@", error.localizedDescription, url.absoluteString)
             return nil
         }
     }
 
     func loadImage(
         for item: KubusAttachmentItem,
-        accessToken: String?,
-        activeHost: String?
+        session: AttachmentSession
     ) async -> UIImage? {
-        let cacheKey = "\(item.id):\(item.localUri ?? item.uri)" as NSString
+        guard let url = resolveURL(for: item, activeHost: session.host) else { return nil }
+        let cacheKey = [session.accountKey, item.id, url.absoluteString].joined(separator: "\u{0}") as NSString
         if let cached = imageCache.object(forKey: cacheKey) {
             return cached
         }
-        guard let data = await loadData(for: item, accessToken: accessToken, activeHost: activeHost),
+        guard let data = await loadData(for: item, session: session),
               let image = UIImage(data: data) else {
             return nil
         }
-        imageCache.setObject(image, forKey: cacheKey)
+        guard !Task.isCancelled else { return nil }
+        if let bitmap = image.cgImage {
+            imageCache.setObject(image, forKey: cacheKey, cost: bitmap.bytesPerRow * bitmap.height)
+        }
         return image
     }
 
     func writeTempFile(
         for item: KubusAttachmentItem,
-        accessToken: String?,
-        activeHost: String?
+        session: AttachmentSession
     ) async -> URL? {
-        if let local = item.localUri, !local.isEmpty {
-            if let fileUrl = URL(string: local), fileUrl.isFileURL,
-               FileManager.default.fileExists(atPath: fileUrl.path) {
-                return fileUrl
-            }
-            if FileManager.default.fileExists(atPath: local) {
-                return URL(fileURLWithPath: local)
-            }
-        }
-        guard let data = await loadData(for: item, accessToken: accessToken, activeHost: activeHost) else {
+        if let url = resolveURL(for: item, activeHost: session.host), url.isFileURL { return url }
+        guard let data = await loadData(for: item, session: session) else {
             return nil
         }
-        let safeName = item.filename.isEmpty ? "\(item.id).bin" : item.filename
+        let safeName = (item.filename as NSString).lastPathComponent
         let target = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(item.id)_\(safeName)")
+            .appendingPathComponent("\(UUID().uuidString)_\(safeName)")
         do {
             try data.write(to: target, options: .atomic)
             return target
@@ -176,8 +162,7 @@ final class KubusAttachmentLoader {
 struct MemoAttachmentsView: View {
     @Environment(\.colorScheme) private var colorScheme
     let items: [KubusAttachmentItem]
-    let accessToken: String?
-    let activeHost: String?
+    let session: AttachmentSession
     var onSelect: ((KubusAttachmentItem) -> Void)? = nil
 
     private var imageItems: [KubusAttachmentItem] {
@@ -195,8 +180,7 @@ struct MemoAttachmentsView: View {
                     interactiveWrapper(for: single) {
                         AttachmentThumbnail(
                             item: single,
-                            accessToken: accessToken,
-                            activeHost: activeHost,
+                            session: session,
                             height: 210
                         )
                     }
@@ -212,8 +196,7 @@ struct MemoAttachmentsView: View {
                             interactiveWrapper(for: item) {
                                 AttachmentThumbnail(
                                     item: item,
-                                    accessToken: accessToken,
-                                    activeHost: activeHost,
+                                    session: session,
                                     height: 132
                                 )
                             }
@@ -273,8 +256,7 @@ struct MemoAttachmentsView: View {
 struct AttachmentThumbnail: View {
     @Environment(\.colorScheme) private var colorScheme
     let item: KubusAttachmentItem
-    let accessToken: String?
-    let activeHost: String?
+    let session: AttachmentSession
     let height: CGFloat
 
     @State private var loadedImage: UIImage? = nil
@@ -310,7 +292,8 @@ struct AttachmentThumbnail: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
-        .task(id: item.id) {
+        .task(id: item) {
+            loadedImage = nil
             guard item.isImage else {
                 isLoading = false
                 return
@@ -318,8 +301,7 @@ struct AttachmentThumbnail: View {
             isLoading = true
             loadedImage = await KubusAttachmentLoader.shared.loadImage(
                 for: item,
-                accessToken: accessToken,
-                activeHost: activeHost
+                session: session
             )
             isLoading = false
         }
@@ -330,8 +312,7 @@ struct AttachmentLightboxView: View {
     @Environment(\.dismiss) private var dismiss
 
     let item: KubusAttachmentItem
-    let accessToken: String?
-    let activeHost: String?
+    let session: AttachmentSession
 
     @State private var loadedImage: UIImage? = nil
     @State private var shareFileURL: URL? = nil
@@ -478,19 +459,19 @@ struct AttachmentLightboxView: View {
             .padding(.horizontal, KubusSpacing.lg)
             .padding(.top, KubusSpacing.sm)
         }
-        .task(id: item.id) {
+        .task(id: item) {
+            loadedImage = nil
+            shareFileURL = nil
             isLoading = true
             if item.isImage {
                 loadedImage = await KubusAttachmentLoader.shared.loadImage(
                     for: item,
-                    accessToken: accessToken,
-                    activeHost: activeHost
+                    session: session
                 )
             }
             shareFileURL = await KubusAttachmentLoader.shared.writeTempFile(
                 for: item,
-                accessToken: accessToken,
-                activeHost: activeHost
+                session: session
             )
             isLoading = false
         }

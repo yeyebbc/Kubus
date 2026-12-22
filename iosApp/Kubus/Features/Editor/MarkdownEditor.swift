@@ -91,6 +91,7 @@ struct MarkdownTextView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
+        view.isEditable = context.environment.isEnabled
         editor.display(text, in: view)
     }
 }

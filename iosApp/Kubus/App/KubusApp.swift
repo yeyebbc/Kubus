@@ -12,6 +12,7 @@ struct KubusApp: App {
                     LoginView(store: store, isModal: false)
                 } else {
                     MainShellView(store: store)
+                        .id(store.currentAccountKey)
                 }
             }
             .tint(KubusColors.adaptivePrimary)

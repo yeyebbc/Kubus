@@ -63,7 +63,7 @@ class SyncingRepository(
         val failedUploads: Int
     )
 
-    private val accountKey = account.accountKey()
+    internal override val accountKey = account.accountKey()
     private var currentUser: User = account.toUser()
     private val operationMutex = Mutex()
     private val operationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -167,6 +167,7 @@ class SyncingRepository(
         deferPush: Boolean,
         location: MemoLocationChange?,
         space: String?,
+        appendResources: Boolean,
     ): ApiResult<MemoEntity> {
         return try {
             var updatedMemo: MemoEntity
@@ -190,7 +191,7 @@ class SyncingRepository(
             } while (!memoDao.insertMemoIfUnchanged(updatedMemo, existingMemo.lastModified))
 
             if (resources != null) {
-                val existingResources = memoDao.getMemoResources(identifier, accountKey)
+                val existingResources = if (appendResources) emptyList() else memoDao.getMemoResources(identifier, accountKey)
                 val incomingIds = resources.mapTo(hashSetOf()) { it.identifier }
                 existingResources.forEach { existing ->
                     if (existing.identifier !in incomingIds) {
@@ -304,7 +305,8 @@ class SyncingRepository(
         filename: String,
         mimeType: String?,
         contentUri: PlatformUri,
-        memoIdentifier: String?
+        memoIdentifier: String?,
+        deferUpload: Boolean,
     ): ApiResult<ResourceEntity> {
         return try {
             val uri = fileStorage.saveFromUri(
@@ -334,7 +336,7 @@ class SyncingRepository(
                     )
                 }
                 enqueuePushMemo(memoIdentifier)
-            } else {
+            } else if (!deferUpload) {
                 enqueuePushResource(resource.identifier)
             }
             refreshUnsyncedCount()

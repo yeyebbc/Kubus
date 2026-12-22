@@ -9,6 +9,8 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.CoreFoundation.CFDictionaryAddValue
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFMutableDictionaryRef
 import platform.CoreFoundation.CFTypeRefVar
@@ -26,6 +28,8 @@ import platform.Foundation.dataUsingEncoding
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
+import platform.Security.SecItemUpdate
+import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -49,21 +53,36 @@ class IosTokenStorage(
             removeToken(accountKey)
             return
         }
-        removeToken(accountKey)
-        val tokenData = (accessToken as NSString).dataUsingEncoding(NSUTF8StringEncoding) ?: return
-        val query = createBaseQuery(accountKey) ?: return
-        CFDictionaryAddValue(query, kSecValueData, CFBridgingRetain(tokenData))
-        CFDictionaryAddValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
-        SecItemAdd(query, null)
+        val tokenData = checkNotNull((accessToken as NSString).dataUsingEncoding(NSUTF8StringEncoding))
+        withQuery(accountKey) { query ->
+            withDictionary { values ->
+                withRetained(tokenData) { data ->
+                    CFDictionaryAddValue(values, kSecValueData, data)
+                    CFDictionaryAddValue(values, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+                    var status = SecItemUpdate(query, values)
+                    if (status == errSecItemNotFound) {
+                        CFDictionaryAddValue(query, kSecValueData, data)
+                        CFDictionaryAddValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+                        status = SecItemAdd(query, null)
+                    }
+                    check(status == errSecSuccess) { "Keychain save failed ($status)." }
+                }
+            }
+        }
     }
 
     override fun getToken(accountKey: String): String? = memScoped {
-        val query = createBaseQuery(accountKey) ?: return null
-        CFDictionaryAddValue(query, kSecReturnData, kCFBooleanTrue)
-        CFDictionaryAddValue(query, kSecMatchLimit, kSecMatchLimitOne)
         val result = alloc<CFTypeRefVar>()
-        val status = SecItemCopyMatching(query, result.ptr)
-        if (status != errSecSuccess) return null
+        val status = withQuery(accountKey) { query ->
+            CFDictionaryAddValue(query, kSecReturnData, kCFBooleanTrue)
+            CFDictionaryAddValue(query, kSecMatchLimit, kSecMatchLimitOne)
+            SecItemCopyMatching(query, result.ptr)
+        }
+        if (status == errSecItemNotFound) return null
+        if (status != errSecSuccess) {
+            println("Keychain read failed ($status).")
+            return null
+        }
         val data = CFBridgingRelease(result.value) as? NSData ?: return null
         val size = data.length.toInt()
         if (size == 0) return ""
@@ -76,20 +95,27 @@ class IosTokenStorage(
     }
 
     override fun removeToken(accountKey: String) {
-        val query = createBaseQuery(accountKey) ?: return
-        SecItemDelete(query)
+        val status = withQuery(accountKey) { SecItemDelete(it) }
+        check(status == errSecSuccess || status == errSecItemNotFound) { "Keychain removal failed ($status)." }
     }
 
-    private fun createBaseQuery(accountKey: String): CFMutableDictionaryRef? {
-        val dict = CFDictionaryCreateMutable(
-            kCFAllocatorDefault,
-            6,
-            kCFTypeDictionaryKeyCallBacks.ptr,
-            kCFTypeDictionaryValueCallBacks.ptr,
-        ) ?: return null
-        CFDictionaryAddValue(dict, kSecClass, kSecClassGenericPassword)
-        CFDictionaryAddValue(dict, kSecAttrService, CFBridgingRetain(serviceName))
-        CFDictionaryAddValue(dict, kSecAttrAccount, CFBridgingRetain(accountKey))
-        return dict
+    private fun <T> withQuery(accountKey: String, block: (CFMutableDictionaryRef) -> T): T =
+        withDictionary { dict ->
+            CFDictionaryAddValue(dict, kSecClass, kSecClassGenericPassword)
+            withRetained(serviceName) { CFDictionaryAddValue(dict, kSecAttrService, it) }
+            withRetained(accountKey) { CFDictionaryAddValue(dict, kSecAttrAccount, it) }
+            block(dict)
+        }
+
+    private fun withRetained(value: Any, block: (CFTypeRef) -> Unit) {
+        val ref = checkNotNull(CFBridgingRetain(value))
+        try { block(ref) } finally { CFRelease(ref) }
+    }
+
+    private fun <T> withDictionary(block: (CFMutableDictionaryRef) -> T): T {
+        val dict = checkNotNull(CFDictionaryCreateMutable(
+            kCFAllocatorDefault, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr,
+        ))
+        return try { block(dict) } finally { CFRelease(dict) }
     }
 }

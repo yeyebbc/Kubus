@@ -1,10 +1,14 @@
 import SwiftUI
 import PhotosUI
+import ImageIO
+import UniformTypeIdentifiers
 import KubusShared
 
 struct MemoEditorSheet: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+
+    @Environment(\.scenePhase) private var scenePhase
 
     let store: KubusAppStore
     let editingMemo: SpaceFeedItem?
@@ -24,8 +28,25 @@ struct MemoEditorSheet: View {
     @State private var stateMachine: MemoDestinationStateMachine? = nil
     @State private var errorMessage: String? = nil
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
-    @State private var attachedResourceIds: [String] = []
-    @State private var attachedFilenames: [String] = []
+    @State private var photos: [MemoDraft.Photo] = []
+    @State private var originalVisibility: MemoVisibility = .private_
+    @State private var editorAccount = ""
+    @State private var draftURL: URL?
+    @State private var confirmingClose = false
+    @State private var draftConflict = false
+
+    private var attachedFilenames: [String] {
+        (editingMemo?.attachments.map(\.filename) ?? []) + photos.map(\.filename)
+    }
+
+    private var isBusy: Bool { isSaving || selectedPhotoItem != nil }
+    private var isDirty: Bool {
+        destinationReady && (content != (editingMemo?.content ?? "") || visibility != originalVisibility || !photos.isEmpty)
+    }
+
+    private var draft: MemoDraft {
+        MemoDraft(content: content, visibility: visibility.name, photos: photos, originalContent: editingMemo?.content)
+    }
 
     private var availableVisibilities: [MemoVisibility] {
         if selectedSpace != nil || editingMemo?.spaceName.isEmpty == false {
@@ -109,12 +130,15 @@ struct MemoEditorSheet: View {
                         .padding(.horizontal, KubusSpacing.lg)
                 }
 
+                if selectedPhotoItem != nil {
+                    ProgressView("Importing photo…").controlSize(.small)
+                }
                 if !attachedFilenames.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: KubusSpacing.sm) {
-                            ForEach(attachedFilenames, id: \.self) { name in
+                            ForEach(attachedFilenames.indices, id: \.self) { index in
                                 KubusStatusBadge(
-                                    text: name,
+                                    text: attachedFilenames[index],
                                     background: KubusColors.cardSurfaceElevated(for: colorScheme),
                                     foreground: KubusColors.ink(for: colorScheme)
                                 )
@@ -132,11 +156,12 @@ struct MemoEditorSheet: View {
                 }
 
                 if !isPreviewMode {
-                    MarkdownToolbar(editor: markdownEditor, allowsPhotos: sharedMemo == nil, photo: $selectedPhotoItem)
+                    MarkdownToolbar(editor: markdownEditor, allowsPhotos: sharedMemo == nil && selectedPhotoItem == nil, photo: $selectedPhotoItem)
                         .padding(.horizontal, KubusSpacing.lg)
                         .padding(.bottom, KubusSpacing.sm)
                 }
             }
+            .disabled(!destinationReady || isSaving)
             .padding(.top, KubusSpacing.md)
             .background(KubusColors.canvas(for: colorScheme))
             .navigationTitle(editingMemo == nil ? "New Memo" : "Edit Memo")
@@ -144,6 +169,7 @@ struct MemoEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { handleClose() }
+                        .disabled(isBusy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
@@ -156,11 +182,35 @@ struct MemoEditorSheet: View {
                                 .fontWeight(.bold)
                         }
                     }
-                    .disabled(isSaving || !destinationReady || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachedResourceIds.isEmpty))
+                    .disabled(isBusy || !destinationReady || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachedFilenames.isEmpty))
                 }
             }
+            .interactiveDismissDisabled(isDirty || isBusy)
+            .confirmationDialog("Unsaved changes", isPresented: $confirmingClose, titleVisibility: .visible) {
+                Button("Save Draft") {
+                    if persistDraft() { dismiss() }
+                }
+                Button("Discard Changes", role: .destructive) { Task { await discardDraft() } }
+                Button("Keep Editing", role: .cancel) {}
+            }
+            .alert("Memo changed since this draft was saved", isPresented: $draftConflict) {
+                Button("Review Draft") {}
+                Button("Discard Draft", role: .destructive) { Task { await discardDraft() } }
+            } message: {
+                Text("Review the draft before saving. Saving will replace the current memo text.")
+            }
             .task {
+                guard !destinationReady else { return }
+                editorAccount = store.currentAccountKey
                 await initializeEditor()
+            }
+            .task(id: draft) {
+                do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                persistDraft()
+            }
+            .onDisappear { persistDraft() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { persistDraft() }
             }
             .onChange(of: selectedPhotoItem) { _, newItem in
                 guard let newItem else { return }
@@ -172,14 +222,8 @@ struct MemoEditorSheet: View {
     private func initializeEditor() async {
         if let editing = editingMemo {
             content = editing.content
-            switch editing {
-            case .own(let memo):
-                visibility = memo.visibility
-            case .other(let memo):
-                visibility = memo.visibility
-                attachedFilenames = memo.parsedResources.map(\.filename)
-            }
-            destinationReady = true
+            visibility = editing.model.visibility
+            restoreDraft()
             return
         }
 
@@ -192,7 +236,7 @@ struct MemoEditorSheet: View {
         let destination = store.isRemoteAccount ? store.selectedSpace : nil
         let available: [MemoSpace]?
         if destination != nil {
-            available = try? await store.facade.spacesForEditor(accountKey: store.currentAccountKey)
+            available = try? await store.facade.spacesForEditor(accountKey: editorAccount)
         } else {
             available = nil
         }
@@ -202,19 +246,67 @@ struct MemoEditorSheet: View {
             selectedSpace = ready.space
             visibility = ready.visibility
         }
-        destinationReady = true
+        guard !Task.isCancelled else { return }
+        restoreDraft()
 
         switch queued {
         case .submit:
             await saveMemo()
         case .exit:
-            dismiss()
+            handleClose()
         default:
             break
         }
     }
 
+    private func restoreDraft() {
+        originalVisibility = visibility
+        let destination = editingMemo?.id ?? "new:\(selectedSpace?.name ?? "")"
+        let url = MemoDraft.file(accountKey: editorAccount, destination: destination)
+        destinationReady = true
+        do {
+            let saved = try MemoDraft.read(url)
+            draftURL = url
+            guard let saved else { return }
+            content = saved.content
+            visibility = availableVisibilities.first { $0.name == saved.visibility } ?? .private_
+            photos = saved.photos
+            draftConflict = saved.originalContent != editingMemo?.content
+        } catch {
+            errorMessage = String(localized: "Could not open the draft. Keep the editor open and try again.")
+        }
+    }
+
+    @discardableResult
+    private func persistDraft() -> Bool {
+        guard let draftURL, !draftConflict, !isSaving else { return false }
+        do {
+            if isDirty { try draft.write(draftURL) } else { try MemoDraft.remove(draftURL) }
+            return true
+        } catch {
+            errorMessage = String(localized: "Could not save the draft. Check available storage and try again.")
+            return false
+        }
+    }
+
+    private func discardDraft() async {
+        guard !isBusy else { return }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            if !photos.isEmpty {
+                try await store.facade.discardDraftResources(accountKey: editorAccount, resourceIdentifiers: photos.map(\.id))
+            }
+            if let draftURL { try MemoDraft.remove(draftURL) }
+            draftURL = nil
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func handleSubmit() {
+        guard !isBusy else { return }
         if let machine = stateMachine, !machine.requestSubmit() {
             return
         }
@@ -222,19 +314,22 @@ struct MemoEditorSheet: View {
     }
 
     private func handleClose() {
+        guard !isBusy else { return }
         if let machine = stateMachine, !machine.requestExit() {
             return
         }
-        dismiss()
+        if isDirty {
+            confirmingClose = true
+        } else {
+            persistDraft()
+            dismiss()
+        }
     }
 
     private func saveMemo() async {
-        guard !isSaving else { return }
-        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty || !attachedResourceIds.isEmpty else {
-            dismiss()
-            return
-        }
+        guard !isBusy, destinationReady, editorAccount == store.currentAccountKey else { return }
+        guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachedFilenames.isEmpty else { return }
+        persistDraft()
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
@@ -248,6 +343,8 @@ struct MemoEditorSheet: View {
                 )
             case .own(let editing):
                 result = try await store.facade.updateMemo(
+                    accountKey: editorAccount,
+                    resourceIdentifiers: photos.map(\.id),
                     identifier: editing.identifier,
                     content: content,
                     visibility: visibility,
@@ -258,20 +355,29 @@ struct MemoEditorSheet: View {
                 )
             case nil:
                 result = try await store.facade.createMemo(
+                    accountKey: editorAccount,
                     content: content,
                     visibility: visibility,
                     spaceName: selectedSpace?.name,
                     location: nil,
-                    resourceIdentifiers: attachedResourceIds
+                    resourceIdentifiers: photos.map(\.id)
                 )
                 if result.success && store.isRemoteAccount {
                     try? await store.facade.rememberSpace(
-                        accountKey: store.currentAccountKey,
+                        accountKey: editorAccount,
                         space: selectedSpace
                     )
                 }
             }
             if result.success {
+                if let draftURL {
+                    do {
+                        try MemoDraft.remove(draftURL)
+                    } catch {
+                        store.errorBanner = String(localized: "Memo saved. Could not clear the draft.")
+                    }
+                }
+                draftURL = nil
                 if sharedMemo == nil { await store.refreshAccountData() }
                 dismiss()
             } else {
@@ -283,19 +389,32 @@ struct MemoEditorSheet: View {
     }
 
     private func attachPhoto(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
-        let filename = "photo_\(UUID().uuidString.prefix(8)).jpg"
-        let tempUrl = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        defer { selectedPhotoItem = nil }
         do {
-            try data.write(to: tempUrl)
-            if let resource = try await store.facade.createResourceFromFile(
-                filename: filename,
-                mimeType: "image/jpeg",
-                fileUrlString: tempUrl.absoluteString
-            ) {
-                attachedResourceIds.append(resource.identifier)
-                attachedFilenames.append(resource.filename)
+            guard let data = try await item.loadTransferable(type: Data.self),
+                  let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let typeID = CGImageSourceGetType(source),
+                  let type = UTType(typeID as String),
+                  let ext = type.preferredFilenameExtension,
+                  let mime = type.preferredMIMEType else {
+                errorMessage = String(localized: "Could not read this photo. Choose another image.")
+                return
             }
+            let filename = "photo_\(UUID().uuidString.prefix(8)).\(ext)"
+            let tempUrl = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+            try data.write(to: tempUrl, options: [.atomic, .completeFileProtection])
+            defer { try? FileManager.default.removeItem(at: tempUrl) }
+            guard let resource = try await store.facade.createResourceFromFile(
+                accountKey: editorAccount,
+                filename: filename,
+                mimeType: mime,
+                fileUrlString: tempUrl.absoluteString
+            ) else {
+                errorMessage = String(localized: "Could not attach the photo. Check available storage and try again.")
+                return
+            }
+            photos.append(MemoDraft.Photo(id: resource.identifier, filename: resource.filename))
+            persistDraft()
         } catch {
             errorMessage = error.localizedDescription
         }

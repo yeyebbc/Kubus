@@ -50,7 +50,7 @@ class IosFileStorage(
         val safeFilename = filename.replace("/", "_")
         val destPath = "${accountDirPath(accountKey)}/$safeFilename"
         val nsData = content.toNSData()
-        nsData.writeToFile(destPath, atomically = true)
+        check(nsData.writeToFile(destPath, atomically = true)) { "Could not save attachment." }
         return PlatformUri(NSURL.fileURLWithPath(destPath).absoluteString ?: "file://$destPath")
     }
 

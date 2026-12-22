@@ -245,7 +245,7 @@ struct MemosFeedView: View {
             SavedMemoMarkdown(store: store, item: item, preview: true)
             let attachments = item.attachments
             if !attachments.isEmpty {
-                MemoAttachmentsView(items: attachments, accessToken: store.activeAccessToken, activeHost: store.activeHost)
+                MemoAttachmentsView(items: attachments, session: store.attachmentSession)
             }
             if let place = LocatedMemo(item) {
                 MemoLocationPreview(place: place)

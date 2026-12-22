@@ -127,8 +127,7 @@ struct PlacesView: View {
                                 camera = .region(place.region)
                             } label: {
                                 if let photo = place.photo {
-                                    AttachmentThumbnail(item: photo, accessToken: store.activeAccessToken,
-                                        activeHost: store.activeHost, height: 96)
+                                    AttachmentThumbnail(item: photo, session: store.attachmentSession, height: 96)
                                         .frame(width: 196, height: 96).clipped()
                                 } else {
                                     MemoMarkdown(content: store.facade.previewContent(markdown: place.entry.content).text,

@@ -29,8 +29,7 @@ struct GalleryView: View {
                             } label: {
                                 AttachmentThumbnail(
                                     item: item,
-                                    accessToken: store.activeAccessToken,
-                                    activeHost: store.activeHost,
+                                    session: store.attachmentSession,
                                     height: 120
                                 )
                             }
@@ -49,8 +48,7 @@ struct GalleryView: View {
         .fullScreenCover(item: $selectedAttachment) { item in
             AttachmentLightboxView(
                 item: item,
-                accessToken: store.activeAccessToken,
-                activeHost: store.activeHost
+                session: store.attachmentSession
             )
         }
     }

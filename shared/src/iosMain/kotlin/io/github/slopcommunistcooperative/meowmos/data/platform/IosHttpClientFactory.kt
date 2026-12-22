@@ -37,11 +37,6 @@ private val HostScopedAuthPlugin = createClientPlugin("HostScopedAuthPlugin", ::
 }
 
 class IosHttpClientFactory : PlatformHttpClientFactory {
-    var activeHost: String? = null
-        private set
-    var activeAccessToken: String? = null
-        private set
-
     override fun createMemosV0Api(host: String, accessToken: String?): MemosV0Api {
         val httpClient = buildClient(host, accessToken, enableCalVerPathRewrite = false)
         return MemosV0ApiClient(httpClient)
@@ -50,11 +45,6 @@ class IosHttpClientFactory : PlatformHttpClientFactory {
     override fun createMemosV1Api(host: String, accessToken: String?): MemosV1Api {
         val httpClient = buildClient(host, accessToken, enableCalVerPathRewrite = true)
         return MemosV1ApiClient(httpClient)
-    }
-
-    override fun onActiveAccountChanged(host: String?, accessToken: String?) {
-        activeHost = host
-        activeAccessToken = accessToken
     }
 
     private fun buildClient(

@@ -165,3 +165,29 @@
 "Show on Map" = "在地图上查看";
 "Visibility" = "可见范围";
 "Members Only" = "仅成员可见";
+
+/* Sign-in, account removal and drafts */
+"Connect over HTTP?" = "通过 HTTP 连接？";
+"Continue over HTTP" = "继续使用 HTTP";
+"%@ uses an unencrypted connection. Anyone monitoring this network could read your access token and memos. Use HTTPS if available." = "%@ 使用未加密的连接。监听此网络的人可以读取你的访问令牌和笔记。建议尽可能使用 HTTPS。";
+"Enter a server address such as https://memos.example.com." = "请输入服务器地址，例如 https://memos.example.com。";
+"Remove account?" = "移除账号？";
+"Remove Account" = "移除账号";
+"All memos, drafts and attachments in %@ will be permanently deleted from this device." = "将永久删除本机上“%@”中的所有笔记、草稿和附件。";
+"Removing %@ (%@) deletes downloads, drafts and unsynced changes from this device. Memos on the server are kept." = "移除 %@（%@）会删除本机上的下载内容、草稿和未同步的更改。服务器上的笔记将保留。";
+"Account removal error" = "移除账号时出错";
+"OK" = "好";
+"Importing photo…" = "正在导入照片…";
+"Unsaved changes" = "有未保存的更改";
+"Save Draft" = "保存草稿";
+"Discard Changes" = "放弃更改";
+"Keep Editing" = "继续编辑";
+"Memo changed since this draft was saved" = "保存草稿后，原笔记有更新";
+"Review Draft" = "查看草稿";
+"Discard Draft" = "丢弃草稿";
+"Review the draft before saving. Saving will replace the current memo text." = "请先检查草稿。保存后，草稿将覆盖当前笔记正文。";
+"Could not open the draft. Keep the editor open and try again." = "无法打开草稿，请稍后重试。";
+"Could not save the draft. Check available storage and try again." = "无法保存草稿，请检查可用存储空间后重试。";
+"Memo saved. Could not clear the draft." = "笔记已保存，但未能清除草稿。";
+"Could not read this photo. Choose another image." = "无法读取这张照片，请选择其他图片。";
+"Could not attach the photo. Check available storage and try again." = "无法添加照片，请检查可用存储空间后重试。";

@@ -85,8 +85,7 @@ struct MemoDetailView: View {
                     if !attachments.isEmpty {
                         MemoAttachmentsView(
                             items: attachments,
-                            accessToken: store.activeAccessToken,
-                            activeHost: store.activeHost,
+                            session: store.attachmentSession,
                             onSelect: { selectedAttachment = $0 }
                         )
                     }
@@ -193,8 +192,7 @@ struct MemoDetailView: View {
         .fullScreenCover(item: $selectedAttachment) { item in
             AttachmentLightboxView(
                 item: item,
-                accessToken: store.activeAccessToken,
-                activeHost: store.activeHost
+                session: store.attachmentSession
             )
         }
     }

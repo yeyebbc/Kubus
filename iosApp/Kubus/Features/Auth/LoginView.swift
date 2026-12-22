@@ -15,6 +15,9 @@ struct LoginView: View {
     @State private var errorMessage: String? = nil
     @State private var pendingHigherVersionMessage: String? = nil
 
+    @State private var pendingHttpHost: String?
+    @State private var confirmedHttpHost: String?
+
     var body: some View {
         NavigationStack {
             Form {
@@ -52,6 +55,7 @@ struct LoginView: View {
                         .autocorrectionDisabled()
                     TextField("Account Label (Optional)", text: $accountLabel)
                 }
+                .disabled(isSubmitting)
 
                 if let errorMessage {
                     Section {
@@ -63,6 +67,7 @@ struct LoginView: View {
 
                 Section {
                     Button {
+                        confirmedHttpHost = nil
                         Task { await submit(allowHigherV1Version: false) }
                     } label: {
                         HStack {
@@ -92,6 +97,18 @@ struct LoginView: View {
                     }
                 }
             }
+            .alert("Connect over HTTP?", isPresented: Binding(
+                get: { pendingHttpHost != nil },
+                set: { if !$0 { pendingHttpHost = nil } }
+            ), presenting: pendingHttpHost) { server in
+                Button("Continue over HTTP", role: .destructive) {
+                    confirmedHttpHost = server
+                    Task { await submit(allowHigherV1Version: false) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { server in
+                Text("\(server) uses an unencrypted connection. Anyone monitoring this network could read your access token and memos. Use HTTPS if available.")
+            }
             .alert(
                 "Newer Memos Version",
                 isPresented: Binding(
@@ -113,6 +130,15 @@ struct LoginView: View {
     }
 
     private func submit(allowHigherV1Version: Bool) async {
+        guard !isSubmitting else { return }
+        guard let host = store.facade.normalizeHost(raw: host) else {
+            errorMessage = String(localized: "Enter a server address such as https://memos.example.com.")
+            return
+        }
+        if host.hasPrefix("http://"), confirmedHttpHost != host {
+            pendingHttpHost = host
+            return
+        }
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
@@ -133,7 +159,8 @@ struct LoginView: View {
                 host: host,
                 accessToken: accessToken,
                 accountLabel: accountLabel,
-                allowHigherV1Version: allowHigherV1Version
+                allowHigherV1Version: allowHigherV1Version,
+                confirmedHttpHost: confirmedHttpHost
             )
             if result.success {
                 if isModal { dismiss() }
