@@ -86,6 +86,8 @@ interface MemosV0Api {
 
     suspend fun patchMemo(memoId: Long, body: MemosV0PatchMemoInput): ApiResult<MemosV0Memo>
 
+    suspend fun getMemo(memoId: Long): ApiResult<MemosV0Memo>
+
     suspend fun deleteMemo(memoId: Long): ApiResult<Unit>
 
     suspend fun getResources(): ApiResult<List<MemosV0Resource>>
@@ -181,6 +183,10 @@ class MemosV0ApiClient(
             contentType(ContentType.Application.Json)
             setBody(body)
         }
+    }
+
+    override suspend fun getMemo(memoId: Long): ApiResult<MemosV0Memo> = safeKtorCall {
+        httpClient.get("api/v1/memo/$memoId")
     }
 
     override suspend fun deleteMemo(memoId: Long): ApiResult<Unit> = safeKtorCall {

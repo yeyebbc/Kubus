@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -24,6 +27,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.User
 import io.github.slopcommunistcooperative.meowmos.data.model.UserData
+import io.github.slopcommunistcooperative.meowmos.data.platform.WidgetRefresher
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import io.github.slopcommunistcooperative.meowmos.ext.suspendOnNotLogin
 import kotlin.time.Clock
@@ -31,7 +35,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class UserStateViewModel @Inject constructor(
-    private val accountService: AccountService
+    private val accountService: AccountService,
+    private val widgetRefresher: WidgetRefresher,
 ) : ViewModel() {
 
     private val _currentUser = MutableStateFlow<User?>(null)
@@ -46,6 +51,11 @@ class UserStateViewModel @Inject constructor(
 
     init {
         retryCleanup()
+        viewModelScope.launch {
+            // Widgets would otherwise keep showing the previous account until their next update.
+            accountService.currentAccount.map { it?.accountKey() }.distinctUntilChanged().drop(1)
+                .collect { widgetRefresher.refresh() }
+        }
         viewModelScope.launch {
             accountService.currentAccount.collectLatest {
                 _currentUser.value = it?.toUser()
@@ -162,6 +172,8 @@ class UserStateViewModel @Inject constructor(
             }
         }
     }
+
+    suspend fun unsyncedCount(accountKey: String): Int = accountService.unsyncedCount(accountKey)
 
     suspend fun logout(accountKey: String) = withContext(viewModelScope.coroutineContext) {
         _cleanupPending.value = !accountService.removeAccount(accountKey)

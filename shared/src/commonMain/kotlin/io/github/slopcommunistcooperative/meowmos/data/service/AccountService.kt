@@ -34,7 +34,6 @@ import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV0Reposit
 import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Repository
 import io.github.slopcommunistcooperative.meowmos.data.repository.RemoteRepository
 import io.github.slopcommunistcooperative.meowmos.data.repository.SyncingRepository
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -113,19 +112,13 @@ class AccountService(
     }
     private val mutex = Mutex()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val initialization = CompletableDeferred<Unit>()
+
+    @Volatile
+    private var initialized = false
 
     init {
-        serviceScope.launch {
-            try {
-                mutex.withLock {
-                    updateCurrentAccount(currentAccount.first())
-                }
-                initialization.complete(Unit)
-            } catch (e: Throwable) {
-                initialization.completeExceptionally(e)
-            }
-        }
+        // A failure here is not final: the next caller tries again and sees the error itself.
+        serviceScope.launch { runCatching { awaitInitialization() } }
     }
 
     private suspend fun updateCurrentAccount(account: Account?) {
@@ -208,6 +201,11 @@ class AccountService(
             updateCurrentAccount(account)
         }
     }
+
+    /** Notes that exist only on this device and would be lost by [removeAccount]. */
+    suspend fun unsyncedCount(accountKey: String): Int =
+        database.memoDao().countUnsyncedMemos(accountKey) +
+            database.spaceMemoDao().countUnsyncedSpaceMemos(accountKey)
 
     suspend fun removeAccount(accountKey: String): Boolean {
         awaitInitialization()
@@ -515,7 +513,13 @@ class AccountService(
     }
 
     private suspend fun awaitInitialization() {
-        initialization.await()
+        if (initialized) return
+        mutex.withLock {
+            if (!initialized) {
+                updateCurrentAccount(currentAccount.first())
+                initialized = true
+            }
+        }
     }
 
     private fun evaluateVersionPolicy(serverVersion: ServerVersionInfo): VersionPolicy {

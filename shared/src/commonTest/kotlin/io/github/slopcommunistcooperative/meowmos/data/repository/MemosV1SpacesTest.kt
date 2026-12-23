@@ -31,6 +31,26 @@ import kotlin.test.assertTrue
 class MemosV1SpacesTest {
     private val family = MemoSpace("spaces/family", "Family")
 
+    @Test fun createSendsTheMemoIdDerivedFromTheLocalRow() = runTest {
+        val sent = mutableListOf<String?>()
+        val repository = repository("memo-id") { request ->
+            when (request.url.encodedPath) {
+                "/notes/api/v1/memos" -> {
+                    sent += request.url.parameters["memoId"]
+                    200 to """{"name":"memos/x"}"""
+                }
+                else -> 404 to "{}"
+            }
+        }
+        val id = repository.remoteIdForNewMemo("5b0e2a4c-1D2E-4f60-8a7b-9c0d1e2f3a4b")
+        assertEquals("memos/5b0e2a4c1D2E4f608a7b9c0d1e2f3a4b", id)
+        assertNull(repository.remoteIdForNewMemo("a".repeat(33)))
+        for (remoteId in listOf(id, null)) {
+            repository.createMemo("text", MemoVisibility.PRIVATE, emptyList(), remoteId = remoteId).getOrThrow()
+        }
+        assertEquals(listOf<String?>("5b0e2a4c1D2E4f608a7b9c0d1e2f3a4b", null), sent)
+    }
+
     @Test fun listsEveryPageOfSpacesOnCalendarVersionServers() = runTest {
         val repository = repository("modern-spaces") { request ->
             when (request.url.encodedPath) {

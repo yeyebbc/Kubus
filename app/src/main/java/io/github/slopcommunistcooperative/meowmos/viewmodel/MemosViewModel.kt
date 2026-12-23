@@ -30,6 +30,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.DailyUsageStat
 import io.github.slopcommunistcooperative.meowmos.data.model.HomeFeedSelection
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
@@ -282,6 +283,7 @@ class MemosViewModel @Inject constructor(
         location: MemoLocationChange? = null,
         space: String? = null,
         resources: List<Resource>? = null,
+        original: SpaceMemoEntity? = null,
     ): ApiResult<SpaceMemoEntity> = withContext(viewModelScope.coroutineContext) {
         val repo = memoService.getRepository() as? SyncingRepository
             ?: return@withContext ApiResult.Failure.Exception(KubusException.notLogin)
@@ -294,6 +296,7 @@ class MemosViewModel @Inject constructor(
             location = location,
             space = space,
             resources = resources,
+            original = original,
         )
     }
 
@@ -571,11 +574,30 @@ class MemosViewModel @Inject constructor(
         }
     }
 
-    suspend fun editMemo(memoIdentifier: String, content: String, resourceList: List<ResourceEntity>?, visibility: MemoVisibility): ApiResult<MemoEntity> = withContext(viewModelScope.coroutineContext) {
-        memoService.getRepository().updateMemo(memoIdentifier, content, resourceList, visibility).suspendOnSuccess {
-            updateMemo(data)
-            // Update widgets after editing a memo
-            widgetRefresher.refresh()
+    /** Applies a checkbox tap to the text it was shown in, never to a version the user has not seen. */
+    internal suspend fun setMemoCheckbox(memo: MemoRepresentable, start: Int, end: Int, checked: Boolean) = withContext(viewModelScope.coroutineContext) {
+        val content = setCheckbox(memo.content, start, end, checked) ?: return@withContext
+        val repository = memoService.getRepository()
+        when (memo) {
+            is MemoEntity -> {
+                val current = repository.getMemo(memo.identifier)
+                val saved = if (current?.content == memo.content) {
+                    repository.updateMemo(memo.identifier, content, original = current).getOrNull()
+                } else null
+                if (saved != null) {
+                    updateMemo(saved)
+                    widgetRefresher.refresh()
+                } else {
+                    // It changed since it was drawn; show the current text instead.
+                    loadMemosSnapshot()
+                }
+            }
+            is Memo -> {
+                val spaces = repository as? SyncingRepository ?: return@withContext
+                val current = spaces.getSpaceMemo(memo.remoteId) ?: return@withContext
+                // The shown text is the starting point; a newer cached text is merged with the tap.
+                spaces.updateSpaceMemo(memo.remoteId, content = content, original = current.copy(content = memo.content))
+            }
         }
     }
 

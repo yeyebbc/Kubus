@@ -113,6 +113,9 @@
     <string name="app_locked_subtitle">続行するにはシステム認証を使用してください。</string>
     <string name="app_lock_unavailable">システム認証を利用できません。システム設定で指紋、顔認証、または端末のロック解除方法を設定してください。</string>
     <string name="app_lock_unavailable_short">この端末ではシステム認証を利用できません。</string>
+    <string name="widget_show_notes">ウィジェットにメモを表示</string>
+    <string name="widget_show_notes_summary">Kubus がロック中でも、この端末を持つ人は誰でも読めます。</string>
+    <string name="widget_notes_hidden">アプリロックが有効なため、メモを非表示にしています。</string>
     <string name="unlock">ロック解除</string>
     <string name="open_system_security_settings">システムのセキュリティ設定を開く</string>
     <string name="failed_to_load_image">画像を読み込めませんでした</string>
@@ -140,4 +143,8 @@
     <string name="location_unavailable">現在地を取得できませんでした。再試行するか、座標を手動で入力してください。</string>
     <string name="location_settings">位置情報の設定</string>
     <string name="location_no_map_app">利用できる地図アプリやブラウザがありません。</string>
+    <string name="memo_saved_as_copy">このメモは別の場所で変更されたため、編集内容を新しいメモとして保存しました。</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="other">%d 件のメモが同期されていません。サインアウトすると、このデバイスから完全に削除されます。</item>
+    </plurals>
 </resources>

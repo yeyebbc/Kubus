@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -230,6 +231,10 @@ fun AppLockGate(
         }
     }
 
+    // The locked content leaves the composition, with its dialogs and semantics. Its saveable state
+    // (navigation, unsaved editor text) is kept here and restored after unlocking.
+    val contentState = rememberSaveableStateHolder()
+
     if (settings == null) {
         AppLockLoadingScreen()
         return
@@ -245,7 +250,9 @@ fun AppLockGate(
 
     val locked = appLockEnabled && (!AppLockSession.isUnlocked || pendingTimeoutLock)
     if (!locked) {
-        content(settings.dynamicColorEnabled)
+        contentState.SaveableStateProvider("content") {
+            content(settings.dynamicColorEnabled)
+        }
         return
     }
 

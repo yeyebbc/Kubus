@@ -112,6 +112,9 @@
     <string name="app_locked_subtitle">Utilisez l’authentification système pour continuer.</string>
     <string name="app_lock_unavailable">L’authentification système n’est pas disponible. Configurez l’empreinte digitale, la reconnaissance faciale ou le code de l’appareil dans les paramètres système.</string>
     <string name="app_lock_unavailable_short">L’authentification système n’est pas disponible sur cet appareil.</string>
+    <string name="widget_show_notes">Afficher les memos dans les widgets</string>
+    <string name="widget_show_notes_summary">Toute personne ayant cet appareil peut les lire, même lorsque Kubus est verrouillé.</string>
+    <string name="widget_notes_hidden">Les memos sont masqués tant que le verrouillage de l’application est activé.</string>
     <string name="unlock">Déverrouiller</string>
     <string name="open_system_security_settings">Ouvrir les paramètres de sécurité du système</string>
     <string name="failed_to_load_image">Impossible de charger l’image</string>
@@ -138,4 +141,10 @@
     <string name="location_unavailable">Impossible de déterminer votre position actuelle. Réessayez ou saisissez les coordonnées manuellement.</string>
     <string name="location_settings">Paramètres de localisation</string>
     <string name="location_no_map_app">Aucune application de cartographie ni aucun navigateur disponible.</string>
+    <string name="memo_saved_as_copy">Ce mémo a été modifié ailleurs. Votre modification a été enregistrée dans un nouveau mémo.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d mémo n’est pas synchronisé. La déconnexion le supprimera définitivement de cet appareil.</item>
+        <item quantity="many">%d de mémos ne sont pas synchronisés. La déconnexion les supprimera définitivement de cet appareil.</item>
+        <item quantity="other">%d mémos ne sont pas synchronisés. La déconnexion les supprimera définitivement de cet appareil.</item>
+    </plurals>
 </resources>

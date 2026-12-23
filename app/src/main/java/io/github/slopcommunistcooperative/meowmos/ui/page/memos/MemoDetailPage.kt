@@ -372,22 +372,7 @@ internal fun MemoDetailContent(memoIdentifier: String, fromMosaic: Boolean = fal
                         checkboxChange = if (capabilities?.canToggleCheckboxes == true) {
                             { checked, startOffset, endOffset ->
                                 scope.launch {
-                                    val text = memo.content.substring(startOffset, endOffset)
-                                    val updated = if (checked) text.replace("[ ]", "[x]") else text.replace("[x]", "[ ]")
-                                    val updatedContent = memo.content.replaceRange(startOffset, endOffset, updated)
-                                    if (localMemo != null) {
-                                        memosViewModel.editMemo(
-                                            localMemo.identifier,
-                                            updatedContent,
-                                            localMemo.resources,
-                                            memo.visibility,
-                                        )
-                                    } else if (remoteMemo != null) {
-                                        memosViewModel.updateSpaceMemo(
-                                            remoteId = remoteMemo.remoteId,
-                                            content = updatedContent,
-                                        )
-                                    }
+                                    memosViewModel.setMemoCheckbox(memo, startOffset, endOffset, checked)
                                 }
                             }
                         } else null,

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,12 +53,14 @@ import androidx.glance.text.TextStyle
 import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.MainActivity
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoEditGesture
+import io.github.slopcommunistcooperative.meowmos.data.model.Settings
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
@@ -77,11 +80,8 @@ class KubusGlanceWidget : GlanceAppWidget() {
         )
         val memoService = widgetEntryPoint.memoService()
         val settings = context.settingsDataStore.data.first()
-        val openInEditor = settings.usersList
-            .firstOrNull { it.accountKey == settings.currentUser }
-            ?.settings?.editGesture == MemoEditGesture.SINGLE
 
-        provideContent(createContent(AppLanguage.wrap(context), memoService, openInEditor))
+        provideContent(createContent(AppLanguage.wrap(context), memoService, context.settingsDataStore.data, settings))
     }
 
     // Keep composable lambda captures outside the coroutine state machine so Compose
@@ -89,16 +89,23 @@ class KubusGlanceWidget : GlanceAppWidget() {
     private fun createContent(
         context: Context,
         memoService: MemoService,
-        openInEditor: Boolean
+        settingsFlow: Flow<Settings>,
+        initialSettings: Settings,
     ): @Composable () -> Unit = {
+        // Followed live: turning on app lock or signing out must not leave notes on the home screen.
+        val settings by settingsFlow.collectAsState(initialSettings)
         val prefs = currentState<Preferences>()
         GlanceTheme {
-            WidgetContent(context, memoService, prefs, openInEditor)
+            WidgetContent(context, memoService, prefs, settings)
         }
     }
 
     @Composable
-    private fun WidgetContent(context: Context, memoService: MemoService, prefs: Preferences, openInEditor: Boolean) {
+    private fun WidgetContent(context: Context, memoService: MemoService, prefs: Preferences, settings: Settings) {
+        val openInEditor = settings.usersList
+            .firstOrNull { it.accountKey == settings.currentUser }
+            ?.settings?.editGesture == MemoEditGesture.SINGLE
+        val hidden = settings.hidesWidgetNotes
         var memos by remember { mutableStateOf<List<MemoEntity>>(emptyList()) }
         var isLoading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
@@ -108,7 +115,11 @@ class KubusGlanceWidget : GlanceAppWidget() {
         val maxItems = prefs[KubusWidgetKeys.maxItems] ?: 10
         val refreshKey = prefs[KubusWidgetKeys.refreshKey] ?: 0L
 
-        LaunchedEffect(filterTag, pinnedOnly, maxItems, refreshKey) {
+        LaunchedEffect(filterTag, pinnedOnly, maxItems, refreshKey, settings.currentUser, hidden) {
+            if (hidden) {
+                memos = emptyList()
+                return@LaunchedEffect
+            }
             withContext(Dispatchers.IO) {
                 try {
                     isLoading = true
@@ -165,7 +176,7 @@ class KubusGlanceWidget : GlanceAppWidget() {
                             fontWeight = FontWeight.Bold
                         )
                     )
-                    if (filterTag != null) {
+                    if (filterTag != null && !hidden) {
                         Text(
                             text = "#$filterTag",
                             style = TextStyle(
@@ -213,6 +224,17 @@ class KubusGlanceWidget : GlanceAppWidget() {
 
             // Content
             when {
+                hidden -> {
+                    Box(
+                        modifier = GlanceModifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = context.getString(R.string.widget_notes_hidden),
+                            style = TextStyle(color = GlanceTheme.colors.onBackground)
+                        )
+                    }
+                }
                 isLoading -> {
                     Box(
                         modifier = GlanceModifier.fillMaxSize(),

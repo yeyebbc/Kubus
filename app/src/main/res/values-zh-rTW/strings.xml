@@ -139,6 +139,9 @@
     <string name="app_locked_subtitle">使用系統驗證以繼續。</string>
     <string name="app_lock_unavailable">系統驗證無法使用。請在系統設定中設定指紋、人臉或裝置密碼。</string>
     <string name="app_lock_unavailable_short">此裝置上的系統驗證無法使用。</string>
+    <string name="widget_show_notes">在小工具中顯示 MEMO</string>
+    <string name="widget_show_notes_summary">即使 Kubus 已鎖定，拿到此裝置的人也能看到。</string>
+    <string name="widget_notes_hidden">應用程式鎖已開啟，MEMO 內容已隱藏。</string>
     <string name="unlock">解鎖</string>
     <string name="open_system_security_settings">開啟系統安全設定</string>
     <string name="failed_to_load_image">圖片載入失敗</string>
@@ -166,4 +169,8 @@
     <string name="location_unavailable">無法取得目前位置。請重試或手動輸入座標。</string>
     <string name="location_settings">定位設定</string>
     <string name="location_no_map_app">沒有可用的地圖應用程式或瀏覽器。</string>
+    <string name="memo_saved_as_copy">這則 MEMO 已在別處被修改，你的編輯已另存為新的 MEMO。</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="other">%d 則 MEMO 尚未同步。登出會將其從本裝置永久刪除。</item>
+    </plurals>
 </resources>

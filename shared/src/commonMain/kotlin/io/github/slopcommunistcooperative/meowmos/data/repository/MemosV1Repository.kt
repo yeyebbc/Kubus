@@ -289,6 +289,12 @@ class MemosV1Repository(
         return ApiResult.Success(convertMemo(resp.data, creator))
     }
 
+    // Servers accept 1-32 letters and digits; a UUID without its dashes is exactly 32.
+    override fun remoteIdForNewMemo(localIdentifier: String): String? =
+        localIdentifier.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
+            .takeIf { it.length in 1..32 }
+            ?.let { "memos/$it" }
+
     override suspend fun createMemo(
         content: String,
         visibility: MemoVisibility,
@@ -297,6 +303,7 @@ class MemosV1Repository(
         createdAt: Instant?,
         location: MemoLocation?,
         space: String?,
+        remoteId: String?,
     ): ApiResult<Memo> {
         return memosApi.createMemo(
             MemosV1CreateMemoRequest(
@@ -306,7 +313,8 @@ class MemosV1Repository(
                 createTime = createdAt,
                 location = location,
                 space = space,
-            )
+            ),
+            memoId = remoteId?.let(::getId),
         ).mapSuccess { convertMemo(this) }
     }
 

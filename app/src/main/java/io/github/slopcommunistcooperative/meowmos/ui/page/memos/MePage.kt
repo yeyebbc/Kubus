@@ -55,6 +55,7 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
+import io.github.slopcommunistcooperative.meowmos.ui.component.SignOutDialog
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
@@ -276,24 +277,21 @@ fun MePage() {
             dismissButton = { TextButton(onClick = { action = null }) { Text(stringResource(R.string.cancel)) } },
         )
         ProfileDialog.SignOut -> if (accountKey != null) {
-            KubusAlertDialog(
-                onDismissRequest = { action = null },
-                title = { Text(stringResource(R.string.sign_out)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        action = null
-                        scope.launch {
-                            userState.logout(accountKey)
-                            if (userState.currentAccount.first() == null) {
-                                nav.navigate(RouteName.ADD_ACCOUNT) {
-                                    popUpTo(nav.graph.id) { inclusive = true }
-                                    launchSingleTop = true
-                                }
+            SignOutDialog(
+                accountKey = accountKey,
+                onConfirm = {
+                    action = null
+                    scope.launch {
+                        userState.logout(accountKey)
+                        if (userState.currentAccount.first() == null) {
+                            nav.navigate(RouteName.ADD_ACCOUNT) {
+                                popUpTo(nav.graph.id) { inclusive = true }
+                                launchSingleTop = true
                             }
                         }
-                    }) { Text(stringResource(R.string.sign_out)) }
+                    }
                 },
-                dismissButton = { TextButton(onClick = { action = null }) { Text(stringResource(R.string.cancel)) } },
+                onDismiss = { action = null },
             )
         }
         ProfileDialog.Family -> KubusAlertDialog(

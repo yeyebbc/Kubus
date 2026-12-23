@@ -65,13 +65,13 @@ object NetworkModule {
          *
          * The normal Android TrustManager is retained.
          */
-        val (sslContext, trustManager) =
-            MtlsManager.createSslContext(
+        val (socketFactory, trustManager) =
+            MtlsManager.createSocketFactory(
                 context
             )
 
         builder.sslSocketFactory(
-            sslContext.socketFactory,
+            socketFactory,
             trustManager
         )
 

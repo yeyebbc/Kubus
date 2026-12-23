@@ -2,6 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.ui.page.memoinput
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -50,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -82,8 +84,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import io.github.slopcommunistcooperative.meowmos.KubusFileProvider
 import io.github.slopcommunistcooperative.meowmos.R
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
@@ -170,6 +174,7 @@ fun MemoInputPage(
     var initialized by remember { mutableStateOf(false) }
     var autosaveDirty by remember { mutableStateOf(false) }
     var exiting by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
     var initialContent by remember { mutableStateOf(memo?.content ?: "") }
     val initialDraft = remember { splitMemoTitle(initialContent) }
     var title by rememberSaveable { mutableStateOf(initialDraft.first) }
@@ -252,15 +257,32 @@ fun MemoInputPage(
             currentVisibility == base.visibility &&
             locationState.value == base.location &&
             currentSpace == base.space?.ifEmpty { null } &&
+            !viewModel.hasAttachmentChanges &&
             viewModel.uploadResources.value.size == base.resources.size
     }
 
-    fun submit() = coroutineScope.launch {
+    // The memo was also changed elsewhere, so the edit went into a memo of its own.
+    fun announceCopy(edited: String?, saved: MemoEntity) {
+        if (edited != null && edited != saved.identifier) {
+            Toast.makeText(navController.context, R.string.memo_saved_as_copy, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun showError(message: String) {
+        coroutineScope.launch { snackbarState.showSnackbar(message) }
+    }
+
+    suspend fun save() {
         val content = currentContent()
         val tags = extractCustomTags(content)
 
         val spaceTarget = spaceMemoBaseline
         if (isRemoteSpaceEdit && spaceTarget != null) {
+            val attached = viewModel.attachToSpaceMemo(spaceTarget.remoteId)
+            if (attached is ApiResult.Failure) {
+                attached.suspendOnErrorMessage { message -> showError(message) }
+                return
+            }
             val response = if (resolvingConflictDraft || spaceTarget.hasConflict) {
                 memosViewModel.resolveSpaceMemoConflict(
                     remoteId = spaceTarget.remoteId,
@@ -276,45 +298,50 @@ fun MemoInputPage(
                     pinned = pinned,
                     location = MemoLocationChange(locationState.value),
                     space = spaceForUpdate()?.ifEmpty { null } ?: spaceTarget.space,
+                    original = viewModel.spaceMemoOriginal,
                 )
             }
             response.suspendOnSuccess {
                 exiting = true
                 dismissKeyboardAndPop()
             }.suspendOnErrorMessage { message ->
-                snackbarState.showSnackbar(message)
+                showError(message)
             }
-            return@launch
+            return
         }
 
         if (autosaveEnabled && isUntouchedExistingMemo()) {
             baseline?.let { savePin(it.identifier) }
             exiting = true
             dismissKeyboardAndPop()
-            return@launch
+            return
         }
 
         if (autosaveEnabled) {
+            val edited = viewModel.autosaveIdentifier
             viewModel.flushAutosave(content, currentVisibility, tags.toList(), clearDraftOnCreate = shareContent == null, location = locationState.value, space = spaceForUpdate()).suspendOnSuccess {
+                announceCopy(edited, data)
                 savePin(data.identifier)
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
                 dismissKeyboardAndPop()
             }.suspendOnErrorMessage { message ->
-                snackbarState.showSnackbar(message)
+                showError(message)
             }
-            return@launch
+            return
         }
 
         baseline?.let {
             viewModel.editMemo(it.identifier, content, currentVisibility, tags.toList(), locationState.value, spaceForUpdate()).suspendOnSuccess {
+                announceCopy(it.identifier, data)
+                exiting = true
                 savePin(data.identifier)
                 memosViewModel.refreshLocalSnapshot()
                 dismissKeyboardAndPop()
             }.suspendOnErrorMessage { message ->
-                snackbarState.showSnackbar(message)
+                showError(message)
             }
-            return@launch
+            return
         }
 
         viewModel.createMemo(content, currentVisibility, tags.toList(), locationState.value, currentSpace).suspendOnSuccess {
@@ -326,7 +353,20 @@ fun MemoInputPage(
             memosViewModel.refreshLocalSnapshot()
             dismissKeyboardAndPop()
         }.suspendOnErrorMessage { message ->
-            snackbarState.showSnackbar(message)
+            showError(message)
+        }
+    }
+
+    // A second tap while the first is still saving would create the memo twice.
+    fun submit() {
+        if (submitting) return
+        submitting = true
+        coroutineScope.launch {
+            try {
+                save()
+            } finally {
+                submitting = false
+            }
         }
     }
 
@@ -340,6 +380,7 @@ fun MemoInputPage(
                 if (ownsAutosaveRow && currentContent().isEmpty() && viewModel.uploadResources.value.isEmpty()) {
                     viewModel.discardEmptyAutosave()
                 } else if (!isUntouchedExistingMemo()) {
+                    val edited = viewModel.autosaveIdentifier
                     viewModel.flushAutosave(
                         currentContent(),
                         currentVisibility,
@@ -347,7 +388,10 @@ fun MemoInputPage(
                         clearDraftOnCreate = shareContent == null,
                         location = locationState.value,
                         space = spaceForUpdate(),
-                    ).suspendOnSuccess { savePin(data.identifier) }
+                    ).suspendOnSuccess {
+                        announceCopy(edited, data)
+                        savePin(data.identifier)
+                    }
                 } else if (baseline != null) {
                     savePin(requireNotNull(baseline).identifier)
                 }
@@ -360,11 +404,10 @@ fun MemoInputPage(
         val existingLocation = spaceMemoBaseline?.location ?: baseline?.location
         val existingVisibility = spaceMemoBaseline?.visibility ?: baseline?.visibility ?: initialVisibility
         val existingSpace = spaceMemoBaseline?.space?.ifEmpty { null } ?: baseline?.space?.ifEmpty { null }
-        val existingResourceCount = baseline?.resources?.size ?: 0
         if (currentContent() != initialContent || hasPendingPin || locationState.value != existingLocation ||
             currentVisibility != existingVisibility ||
             (memoIdentifier != null && currentSpace != existingSpace) ||
-            viewModel.uploadResources.value.size != existingResourceCount
+            viewModel.hasAttachmentChanges
         ) {
             showExitConfirmation = true
         } else {
@@ -796,6 +839,7 @@ fun MemoInputPage(
             onDiscard = {
                 showExitConfirmation = false
                 exiting = true
+                viewModel.discardAttachmentChanges()
                 loadContent("")
                 locationState = MemoLocationChange(null)
                 if (memoIdentifier == null && shareContent == null) viewModel.updateDraft("")
@@ -808,15 +852,17 @@ fun MemoInputPage(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.autosaveIdentifier = autosaveIdentifier
-        viewModel.clearUploadResources()
-        var initialRow: io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity? = null
+        // The view model outlives this page while the app lock hides it, and may know a newer row.
+        viewModel.autosaveIdentifier = viewModel.autosaveIdentifier ?: autosaveIdentifier
+        var initialRow: MemoEntity? = null
         when (source) {
             is EditorSource.SpaceMemo -> {
                 val loadedSpace = memosViewModel.loadSpaceMemoEntity(source.identifier)
                 val conflictDraft = memosViewModel.consumePendingConflictDraft(source.identifier)
                 if (loadedSpace != null) {
                     spaceMemoBaseline = loadedSpace
+                    viewModel.beginSpaceEditing(loadedSpace)
+                    viewModel.loadAttachments(emptyList())
                     initialContent = loadedSpace.content
                     if (!editorRestored) {
                         val contentToLoad = conflictDraft?.content ?: loadedSpace.content
@@ -838,7 +884,7 @@ fun MemoInputPage(
                 val loaded = memo ?: (source.identifier).let { viewModel.loadMemo(it) }
                 initialRow = loaded
                 if (loaded != null) {
-                    viewModel.addUploadResources(loaded.resources)
+                    viewModel.loadAttachments(loaded.resources)
                     initialContent = loaded.content
                     // Adopt the database row if the list copy was stale and nothing was edited yet
                     val fresh = viewModel.loadMemo(loaded.identifier) ?: loaded
@@ -848,18 +894,22 @@ fun MemoInputPage(
                         currentVisibility = fresh.visibility
                         currentSpace = fresh.space?.ifEmpty { null }
                         locationState = MemoLocationChange(fresh.location)
-                        viewModel.setUploadResources(fresh.resources)
                         loadContent(fresh.content)
+                        viewModel.beginEditing(fresh, restart = true)
                     }
+                    // Text typed over the list copy, or restored, did not start from the fresh row.
+                    viewModel.beginEditing(if (editorRestored) fresh else loaded)
+                    viewModel.loadAttachments(fresh.resources)
                     baseline = fresh
                 }
             }
 
             is EditorSource.SharedContent -> {
-                val existingAutosave = autosaveIdentifier?.let { viewModel.loadMemo(it) }
+                val existingAutosave = viewModel.autosaveIdentifier?.let { viewModel.loadMemo(it) }
+                viewModel.loadAttachments(existingAutosave?.resources.orEmpty())
                 initialRow = existingAutosave
                 if (existingAutosave != null) {
-                    viewModel.addUploadResources(existingAutosave.resources)
+                    viewModel.beginEditing(existingAutosave)
                     initialContent = existingAutosave.content
                     baseline = existingAutosave
                 } else if (!editorRestored) {
@@ -871,10 +921,11 @@ fun MemoInputPage(
             }
 
             EditorSource.NewDraft -> {
-                val existingAutosave = autosaveIdentifier?.let { viewModel.loadMemo(it) }
+                val existingAutosave = viewModel.autosaveIdentifier?.let { viewModel.loadMemo(it) }
+                viewModel.loadAttachments(existingAutosave?.resources.orEmpty())
                 initialRow = existingAutosave
                 if (existingAutosave != null) {
-                    viewModel.addUploadResources(existingAutosave.resources)
+                    viewModel.beginEditing(existingAutosave)
                     initialContent = existingAutosave.content
                     baseline = existingAutosave
                 } else if (!editorRestored) {
@@ -927,6 +978,7 @@ fun MemoInputPage(
             return@LaunchedEffect
         }
         autosaveDirty = true
+        val edited = viewModel.autosaveIdentifier
         viewModel.autosave(
             currentContent(),
             currentVisibility,
@@ -936,6 +988,15 @@ fun MemoInputPage(
             space = spaceForUpdate(),
         ).suspendOnSuccess {
             autosaveIdentifier = data.identifier
+            announceCopy(edited, data)
+        }
+    }
+
+    // The effects below start before the setting is loaded and must not keep that first value.
+    val latestAutosaveEnabled by rememberUpdatedState(autosaveEnabled)
+    fun saveNewDraft() {
+        if (!latestAutosaveEnabled && memoIdentifier == null && baseline == null && shareContent == null && initialized && !exiting) {
+            viewModel.updateDraft(currentContent(), locationState.value)
         }
     }
 
@@ -943,7 +1004,8 @@ fun MemoInputPage(
     // as the process, and the app lock tears this page down on return without calling handleExit.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && initialized && autosaveEnabled && autosaveDirty && !exiting) {
+            if (event == Lifecycle.Event.ON_STOP) saveNewDraft()
+            if (event == Lifecycle.Event.ON_STOP && initialized && latestAutosaveEnabled && autosaveDirty && !exiting) {
                 viewModel.flushAutosaveInBackground(
                     currentContent(),
                     currentVisibility,
@@ -962,14 +1024,9 @@ fun MemoInputPage(
 
     DisposableEffect(Unit) {
         onDispose {
-            if (autosaveEnabled) {
-                // Already flushed by submit/handleExit; a system-initiated dispose leaves needsSync
-                // set, so the deferred push or the next sync uploads the row.
-                return@onDispose
-            }
-            if (memoIdentifier == null && baseline == null && shareContent == null && initialized && !exiting) {
-                viewModel.updateDraft(currentContent(), locationState.value)
-            }
+            // With autosave, submit/handleExit already flushed; a system-initiated dispose leaves
+            // needsSync set, so the deferred push or the next sync uploads the row.
+            saveNewDraft()
         }
     }
 }

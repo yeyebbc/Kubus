@@ -138,6 +138,9 @@
     <string name="app_locked_subtitle">Dùng xác thực hệ thống để tiếp tục.</string>
     <string name="app_lock_unavailable">Xác thực hệ thống không khả dụng. Hãy thiết lập vân tay, mở khóa bằng khuôn mặt hoặc mật khẩu thiết bị trong cài đặt hệ thống.</string>
     <string name="app_lock_unavailable_short">Xác thực hệ thống không khả dụng trên thiết bị này.</string>
+    <string name="widget_show_notes">Hiện ghi nhớ trong tiện ích</string>
+    <string name="widget_show_notes_summary">Bất kỳ ai cầm thiết bị này đều có thể đọc, kể cả khi Kubus đang khóa.</string>
+    <string name="widget_notes_hidden">Ghi nhớ được ẩn khi khóa ứng dụng đang bật.</string>
     <string name="unlock">Mở khóa</string>
     <string name="open_system_security_settings">Mở cài đặt bảo mật hệ thống</string>
 
@@ -170,4 +173,8 @@
     <string name="location_unavailable">Không thể lấy vị trí hiện tại của bạn. Hãy thử lại hoặc nhập tọa độ thủ công.</string>
     <string name="location_settings">Cài đặt vị trí</string>
     <string name="location_no_map_app">Không có ứng dụng bản đồ hoặc trình duyệt nào.</string>
+    <string name="memo_saved_as_copy">Ghi nhớ này đã được thay đổi ở nơi khác nên nội dung bạn sửa được lưu thành ghi nhớ mới.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="other">%d ghi nhớ chưa được đồng bộ. Đăng xuất sẽ xóa vĩnh viễn chúng khỏi thiết bị này.</item>
+    </plurals>
 </resources>

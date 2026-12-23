@@ -114,6 +114,9 @@
     <string name="app_locked_subtitle">Use a autenticação do sistema para continuar.</string>
     <string name="app_lock_unavailable">A autenticação do sistema não está disponível. Configure impressão digital, reconhecimento facial ou senha do dispositivo nas configurações do sistema.</string>
     <string name="app_lock_unavailable_short">A autenticação do sistema não está disponível neste dispositivo.</string>
+    <string name="widget_show_notes">Mostrar memos nos widgets</string>
+    <string name="widget_show_notes_summary">Qualquer pessoa com este dispositivo poderá lê-los, mesmo com o Kubus bloqueado.</string>
+    <string name="widget_notes_hidden">Os memos ficam ocultos enquanto o bloqueio do app está ativado.</string>
     <string name="unlock">Desbloquear</string>
     <string name="open_system_security_settings">Abrir configurações de segurança do sistema</string>
     <string name="failed_to_load_image">Falha ao carregar a imagem</string>
@@ -140,4 +143,10 @@
     <string name="location_unavailable">Não foi possível obter sua localização atual. Tente novamente ou insira as coordenadas manualmente.</string>
     <string name="location_settings">Configurações de localização</string>
     <string name="location_no_map_app">Nenhum aplicativo de mapas ou navegador disponível.</string>
+    <string name="memo_saved_as_copy">Este memo foi alterado em outro lugar, então sua edição foi salva como um novo memo.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d memo não foi sincronizado. Ao sair, ele será excluído permanentemente deste dispositivo.</item>
+        <item quantity="many">%d de memos não foram sincronizados. Ao sair, eles serão excluídos permanentemente deste dispositivo.</item>
+        <item quantity="other">%d memos não foram sincronizados. Ao sair, eles serão excluídos permanentemente deste dispositivo.</item>
+    </plurals>
 </resources>

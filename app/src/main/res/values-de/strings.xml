@@ -124,6 +124,9 @@
     <string name="app_locked_subtitle">Verwende die Systemauthentifizierung, um fortzufahren.</string>
     <string name="app_lock_unavailable">Systemauthentifizierung ist nicht verfügbar. Richte Fingerabdruck, Gesichtserkennung oder Geräte-PIN in den Systemeinstellungen ein.</string>
     <string name="app_lock_unavailable_short">Systemauthentifizierung ist auf diesem Gerät nicht verfügbar.</string>
+    <string name="widget_show_notes">Memos in Widgets anzeigen</string>
+    <string name="widget_show_notes_summary">Jeder mit Zugriff auf dieses Gerät kann sie lesen, auch wenn Kubus gesperrt ist.</string>
+    <string name="widget_notes_hidden">Memos sind ausgeblendet, solange die App-Sperre aktiv ist.</string>
     <string name="unlock">Entsperren</string>
     <string name="open_system_security_settings">System-Sicherheitseinstellungen öffnen</string>
     <string name="failed_to_load_image">Bild konnte nicht geladen werden</string>
@@ -146,4 +149,9 @@
     <string name="location_unavailable">Der aktuelle Standort konnte nicht ermittelt werden. Versuche es erneut oder gib Koordinaten manuell ein.</string>
     <string name="location_settings">Standorteinstellungen</string>
     <string name="location_no_map_app">Keine Karten-App und kein Browser verfügbar.</string>
+    <string name="memo_saved_as_copy">Dieses Memo wurde anderswo geändert. Deine Bearbeitung wurde als neues Memo gespeichert.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d Memo wurde noch nicht synchronisiert. Beim Abmelden wird es endgültig von diesem Gerät gelöscht.</item>
+        <item quantity="other">%d Memos wurden noch nicht synchronisiert. Beim Abmelden werden sie endgültig von diesem Gerät gelöscht.</item>
+    </plurals>
 </resources>

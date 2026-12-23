@@ -111,6 +111,14 @@ fun SettingsPage(
             context.settingsDataStore.updateData { existingSettings ->
                 existingSettings.copy(appLockEnabled = enabled)
             }
+            WidgetUpdater.updateWidgets(context)
+        }
+    }
+
+    fun setWidgetNotesWithAppLock(show: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            context.settingsDataStore.updateData { it.copy(widgetNotesWithAppLock = show) }
+            WidgetUpdater.updateWidgets(context)
         }
     }
 
@@ -299,6 +307,15 @@ fun SettingsPage(
                         enabled = appLockToggleEnabled,
                         onCheckedChange = ::setAppLockEnabled,
                     )
+                    if (settings.appLockEnabled) {
+                        SettingSwitchItem(
+                            icon = ImageVector.vectorResource(R.drawable.symbol_lock),
+                            text = R.string.widget_show_notes.string,
+                            subtitle = R.string.widget_show_notes_summary.string,
+                            checked = settings.widgetNotesWithAppLock,
+                            onCheckedChange = ::setWidgetNotesWithAppLock,
+                        )
+                    }
                     SettingItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_lock),
                         text = R.string.client_certificate.string,

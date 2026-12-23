@@ -128,6 +128,9 @@
     <string name="app_locked_subtitle">使用系统验证以继续。</string>
     <string name="app_lock_unavailable">系统验证不可用。请在系统设置中设置指纹、人脸或设备密码。</string>
     <string name="app_lock_unavailable_short">此设备上的系统验证不可用。</string>
+    <string name="widget_show_notes">在小组件中显示 MEMO</string>
+    <string name="widget_show_notes_summary">即使 Kubus 已锁定，拿到此设备的人也能看到。</string>
+    <string name="widget_notes_hidden">应用锁已开启，MEMO 内容已隐藏。</string>
     <string name="unlock">解锁</string>
     <string name="open_system_security_settings">打开系统安全设置</string>
     <string name="failed_to_load_image">图片加载失败</string>
@@ -228,4 +231,8 @@
     <string name="settings_description">账户、同步、应用锁与偏好设置</string>
     <string name="heatmap_less">少</string>
     <string name="heatmap_more">多</string>
+    <string name="memo_saved_as_copy">这条 MEMO 已在别处被修改，你的编辑已另存为新的 MEMO。</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="other">%d 条 MEMO 尚未同步。退出登录会将其从本设备永久删除。</item>
+    </plurals>
 </resources>

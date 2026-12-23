@@ -112,6 +112,9 @@
     <string name="app_locked_subtitle">Devam etmek için sistem kimlik doğrulamasını kullanın.</string>
     <string name="app_lock_unavailable">Sistem kimlik doğrulaması kullanılamıyor. Sistem ayarlarında parmak izi, yüz tanıma veya cihaz parolası ayarlayın.</string>
     <string name="app_lock_unavailable_short">Bu cihazda sistem kimlik doğrulaması kullanılamıyor.</string>
+    <string name="widget_show_notes">Memoları widget’larda göster</string>
+    <string name="widget_show_notes_summary">Kubus kilitliyken bile bu cihazı elinde bulunduran herkes okuyabilir.</string>
+    <string name="widget_notes_hidden">Uygulama kilidi açıkken memolar gizlenir.</string>
     <string name="unlock">Kilidi aç</string>
     <string name="open_system_security_settings">Sistem güvenlik ayarlarını aç</string>
     <string name="failed_to_load_image">Görüntü yüklenemedi</string>
@@ -138,4 +141,9 @@
     <string name="location_unavailable">Geçerli konumunuz alınamadı. Tekrar deneyin veya koordinatları elle girin.</string>
     <string name="location_settings">Konum ayarları</string>
     <string name="location_no_map_app">Kullanılabilir harita uygulaması veya tarayıcı yok.</string>
+    <string name="memo_saved_as_copy">Bu memo başka bir yerde değiştirildi. Düzenlemeniz yeni bir memo olarak kaydedildi.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d memo eşitlenmedi. Çıkış yaparsanız bu cihazdan kalıcı olarak silinir.</item>
+        <item quantity="other">%d memo eşitlenmedi. Çıkış yaparsanız bu cihazdan kalıcı olarak silinir.</item>
+    </plurals>
 </resources>

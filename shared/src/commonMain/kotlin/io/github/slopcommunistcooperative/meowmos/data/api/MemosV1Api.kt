@@ -37,7 +37,7 @@ interface MemosV1Api {
         pageToken: String?,
     ): ApiResult<ListSpacesResponse>
 
-    suspend fun createMemo(body: MemosV1CreateMemoRequest): ApiResult<MemosV1Memo>
+    suspend fun createMemo(body: MemosV1CreateMemoRequest, memoId: String? = null): ApiResult<MemosV1Memo>
 
     suspend fun getMemo(memoId: String): ApiResult<MemosV1Memo>
 
@@ -108,8 +108,9 @@ class MemosV1ApiClient(
         }
     }
 
-    override suspend fun createMemo(body: MemosV1CreateMemoRequest): ApiResult<MemosV1Memo> = safeKtorCall {
+    override suspend fun createMemo(body: MemosV1CreateMemoRequest, memoId: String?): ApiResult<MemosV1Memo> = safeKtorCall {
         httpClient.post("api/v1/memos") {
+            parameter("memoId", memoId)
             contentType(ContentType.Application.Json)
             setBody(body)
         }

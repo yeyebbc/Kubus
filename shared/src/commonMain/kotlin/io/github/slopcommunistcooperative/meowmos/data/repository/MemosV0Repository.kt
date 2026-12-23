@@ -140,6 +140,9 @@ class MemosV0Repository(
         }
     }
 
+    override suspend fun getMemo(remoteId: String): ApiResult<Memo> =
+        memosApi.getMemo(remoteId.toLong()).mapSuccess { convertMemo(this) }
+
     override suspend fun createMemo(
         content: String,
         visibility: MemoVisibility,
@@ -148,6 +151,7 @@ class MemosV0Repository(
         createdAt: Instant?,
         location: MemoLocation?,
         space: String?,
+        remoteId: String?,
     ): ApiResult<Memo> {
         val result = memosApi.createMemo(
             MemosV0CreateMemoInput(

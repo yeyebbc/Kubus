@@ -137,6 +137,9 @@
     <string name="app_locked_subtitle">Usa la autenticación del sistema para continuar.</string>
     <string name="app_lock_unavailable">La autenticación del sistema no está disponible. Configura una huella, el reconocimiento facial o una contraseña del dispositivo en los ajustes del sistema.</string>
     <string name="app_lock_unavailable_short">La autenticación del sistema no está disponible en este dispositivo.</string>
+    <string name="widget_show_notes">Mostrar notas en los widgets</string>
+    <string name="widget_show_notes_summary">Cualquiera que tenga este dispositivo podrá leerlas, incluso con Kubus bloqueada.</string>
+    <string name="widget_notes_hidden">Las notas están ocultas mientras el bloqueo de la app está activado.</string>
     <string name="unlock">Desbloquear</string>
     <string name="open_system_security_settings">Abrir ajustes de seguridad del sistema</string>
 
@@ -197,4 +200,10 @@
     <string name="sync_resource_failed">No se ha podido sincronizar el recurso</string>
     <string name="sync_delete_resource_failed">No se ha podido eliminar el recurso del servidor</string>
     <string name="attachment_upload_failed">No se han podido subir uno o más archivos adjuntos durante la sincronización</string>
+    <string name="memo_saved_as_copy">Esta nota se modificó en otro lugar, así que tu edición se guardó como una nota nueva.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d nota no se ha sincronizado. Al cerrar sesión se eliminará de este dispositivo de forma permanente.</item>
+        <item quantity="many">%d de notas no se han sincronizado. Al cerrar sesión se eliminarán de este dispositivo de forma permanente.</item>
+        <item quantity="other">%d notas no se han sincronizado. Al cerrar sesión se eliminarán de este dispositivo de forma permanente.</item>
+    </plurals>
 </resources>

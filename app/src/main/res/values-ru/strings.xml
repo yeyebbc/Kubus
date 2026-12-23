@@ -112,6 +112,9 @@
     <string name="app_locked_subtitle">Используйте системную аутентификацию, чтобы продолжить.</string>
     <string name="app_lock_unavailable">Системная аутентификация недоступна. Настройте отпечаток пальца, распознавание лица или пароль устройства в системных настройках.</string>
     <string name="app_lock_unavailable_short">Системная аутентификация недоступна на этом устройстве.</string>
+    <string name="widget_show_notes">Показывать memo в виджетах</string>
+    <string name="widget_show_notes_summary">Их сможет прочитать любой, у кого в руках это устройство, даже если Kubus заблокирован.</string>
+    <string name="widget_notes_hidden">Memo скрыты, пока включена блокировка приложения.</string>
     <string name="unlock">Разблокировать</string>
     <string name="open_system_security_settings">Открыть системные настройки безопасности</string>
     <string name="failed_to_load_image">Не удалось загрузить изображение</string>
@@ -139,4 +142,11 @@
     <string name="location_unavailable">Не удалось определить текущее местоположение. Повторите попытку или введите координаты вручную.</string>
     <string name="location_settings">Настройки местоположения</string>
     <string name="location_no_map_app">Нет доступного приложения карт или браузера.</string>
+    <string name="memo_saved_as_copy">Эта заметка была изменена в другом месте, поэтому ваша правка сохранена как новая заметка.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d заметка не синхронизирована. При выходе она будет безвозвратно удалена с этого устройства.</item>
+        <item quantity="few">%d заметки не синхронизированы. При выходе они будут безвозвратно удалены с этого устройства.</item>
+        <item quantity="many">%d заметок не синхронизировано. При выходе они будут безвозвратно удалены с этого устройства.</item>
+        <item quantity="other">%d заметки не синхронизировано. При выходе они будут безвозвратно удалены с этого устройства.</item>
+    </plurals>
 </resources>

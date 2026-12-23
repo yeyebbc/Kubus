@@ -6,6 +6,7 @@ import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1Api
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1ApiClient
 import io.github.slopcommunistcooperative.meowmos.data.api.createAndroidKtorEngine
 import io.github.slopcommunistcooperative.meowmos.data.api.createMemosHttpClient
+import io.github.slopcommunistcooperative.meowmos.data.mtls.MtlsManager
 import io.github.slopcommunistcooperative.meowmos.data.platform.PlatformHttpClientFactory
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -23,6 +24,7 @@ class AndroidHttpClientFactory @Inject constructor(
         private set
 
     override fun createMemosV0Api(host: String, accessToken: String?): MemosV0Api {
+        MtlsManager.trustedServers.setLatest(host)
         val client = buildClientForHost(host, accessToken)
         val httpClient = createMemosHttpClient(
             engine = createAndroidKtorEngine(client),
@@ -34,6 +36,7 @@ class AndroidHttpClientFactory @Inject constructor(
     }
 
     override fun createMemosV1Api(host: String, accessToken: String?): MemosV1Api {
+        MtlsManager.trustedServers.setLatest(host)
         val client = buildClientForHost(host, accessToken)
         val httpClient = createMemosHttpClient(
             engine = createAndroidKtorEngine(client),
@@ -45,6 +48,7 @@ class AndroidHttpClientFactory @Inject constructor(
     }
 
     override fun onActiveAccountChanged(host: String?, accessToken: String?) {
+        MtlsManager.trustedServers.setActive(host)
         activeOkHttpClient = if (host.isNullOrBlank()) {
             baseOkHttpClient
         } else {

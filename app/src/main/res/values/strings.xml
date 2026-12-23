@@ -154,6 +154,9 @@
     <string name="app_locked_subtitle">Use system authentication to continue.</string>
     <string name="app_lock_unavailable">System authentication is unavailable. Set up fingerprint, face unlock, or a device password in system settings.</string>
     <string name="app_lock_unavailable_short">System authentication is unavailable on this device.</string>
+    <string name="widget_show_notes">Show notes in widgets</string>
+    <string name="widget_show_notes_summary">Anyone holding this device can read them, even while Kubus is locked.</string>
+    <string name="widget_notes_hidden">Notes are hidden while app lock is on.</string>
     <string name="unlock">Unlock</string>
     <string name="open_system_security_settings">Open system security settings</string>
 
@@ -246,4 +249,9 @@
     <string name="kubus_conflict_metadata_pinned">Pin status differs: server is %1$s, yours is %2$s</string>
     <string name="kubus_conflict_section_count">Conflict %1$d of %2$d</string>
     <string name="kubus_conflict_empty_lines">(removed)</string>
+    <string name="memo_saved_as_copy">This memo was changed elsewhere, so your edit was saved as a new memo.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d memo has not been synced. Signing out deletes it from this device permanently.</item>
+        <item quantity="other">%d memos have not been synced. Signing out deletes them from this device permanently.</item>
+    </plurals>
 </resources>

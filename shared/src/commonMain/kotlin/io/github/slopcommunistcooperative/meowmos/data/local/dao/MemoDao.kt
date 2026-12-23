@@ -81,14 +81,28 @@ interface MemoDao {
     suspend fun insertResource(resource: ResourceEntity)
 
     /** A null result is a conflict. Never retry an editor snapshot against a newer revision. */
+    /** Like [insertMemoIfUnchanged], but a server link recorded since [current] was read also counts as a change. */
+    @Transaction
+    suspend fun replaceMemo(current: MemoEntity, changed: MemoEntity): Boolean {
+        val stored = getMemoById(current.identifier, current.accountKey) ?: return false
+        if (stored.lastModified != current.lastModified || stored.remoteId != current.remoteId ||
+            stored.lastSyncedAt != current.lastSyncedAt
+        ) return false
+        insertMemo(changed)
+        return true
+    }
+
     @Transaction
     suspend fun saveMemoWithResources(
-        memo: MemoEntity,
+        edited: MemoEntity,
         resources: List<ResourceEntity>?,
         append: Boolean,
         expectedLastModified: Instant? = null,
         original: MemoEntity? = null,
     ): SavedMemo? {
+        // A push may record the server link after the caller read the row, without touching lastModified.
+        val stored = if (expectedLastModified != null) getMemoById(edited.identifier, edited.accountKey) else null
+        val memo = if (stored == null) edited else edited.copy(remoteId = stored.remoteId, lastSyncedAt = stored.lastSyncedAt)
         if (original != null) {
             val current = getMemoById(memo.identifier, memo.accountKey) ?: return null
             // Servers may give two different versions the same timestamp.

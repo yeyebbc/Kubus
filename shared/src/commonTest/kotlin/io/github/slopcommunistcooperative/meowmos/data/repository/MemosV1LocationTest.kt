@@ -37,7 +37,7 @@ class MemosV1LocationTest {
     private var updateMask: String? = null
 
     private val api = object : MemosV1Api {
-        override suspend fun createMemo(body: MemosV1CreateMemoRequest): ApiResult<MemosV1Memo> {
+        override suspend fun createMemo(body: MemosV1CreateMemoRequest, memoId: String?): ApiResult<MemosV1Memo> {
             createRequest = body
             return ApiResult.Success(MemosV1Memo(name = "memos/a", location = body.location))
         }

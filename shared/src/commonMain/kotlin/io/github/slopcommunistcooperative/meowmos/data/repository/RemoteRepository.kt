@@ -31,6 +31,12 @@ abstract class RemoteRepository {
     open suspend fun getMemo(remoteId: String): ApiResult<Memo> =
         ApiResult.Failure.Exception(UnsupportedOperationException("getMemo not supported"))
 
+    /**
+     * The remote id a memo created from this local row should get, or null if the server cannot take
+     * one. Always the same for the same row, so repeating a create never makes a second memo.
+     */
+    open fun remoteIdForNewMemo(localIdentifier: String): String? = null
+
     abstract suspend fun createMemo(
         content: String,
         visibility: MemoVisibility,
@@ -39,6 +45,7 @@ abstract class RemoteRepository {
         createdAt: Instant? = null,
         location: MemoLocation? = null,
         space: String? = null,
+        remoteId: String? = null,
     ): ApiResult<Memo>
 
     abstract suspend fun updateMemo(

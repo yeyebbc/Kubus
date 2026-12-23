@@ -16,7 +16,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEnt
 
 @Database(
     entities = [MemoEntity::class, ResourceEntity::class, SpaceMemoEntity::class],
-    version = 4,
+    version = 5,
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(KubusDatabaseConstructor::class)
@@ -82,10 +82,19 @@ abstract class KubusDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE space_memos ADD COLUMN editedFields INTEGER NOT NULL DEFAULT 0")
+                // Version 4 did not record which fields changed, so keep every pending one.
+                connection.execSQL("UPDATE space_memos SET editedFields = 31 WHERE needsSync = 1")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
+            MIGRATION_4_5,
         )
     }
 }

@@ -10,6 +10,8 @@ import io.github.slopcommunistcooperative.meowmos.data.platform.TokenStorage
 import java.nio.charset.StandardCharsets
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -30,24 +32,19 @@ class SecureTokenStorage @Inject constructor(
         KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
     }
 
+    /** Null when the token cannot be read now. It stays stored: Keystore failures can be temporary. */
     override fun getToken(accountKey: String): String? {
         val encrypted = sharedPreferences.getString(accountKey, null) ?: return null
-        val decrypted = decrypt(encrypted)
-        if (decrypted == null) {
-            removeToken(accountKey)
-        }
-        return decrypted
+        return decrypt(encrypted) ?: decrypt(encrypted)
     }
 
+    /** Throws if the token cannot be encrypted; a previously stored token is then left alone. */
     override fun saveToken(accountKey: String, accessToken: String) {
         if (accessToken.isBlank()) {
             removeToken(accountKey)
             return
         }
-        val encrypted = encrypt(accessToken) ?: run {
-            removeToken(accountKey)
-            return
-        }
+        val encrypted = encrypt(accessToken)
         sharedPreferences.edit { putString(accountKey, encrypted) }
     }
 
@@ -55,18 +52,11 @@ class SecureTokenStorage @Inject constructor(
         sharedPreferences.edit { remove(accountKey) }
     }
 
-    private fun encrypt(plainText: String): String? {
-        return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
-            val cipherBytes = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
-            val iv = cipher.iv
-            "${base64Encode(iv)}:${
-                base64Encode(cipherBytes)
-            }"
-        } catch (_: GeneralSecurityException) {
-            null
-        }
+    private fun encrypt(plainText: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+        val cipherBytes = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
+        return "${base64Encode(cipher.iv)}:${base64Encode(cipherBytes)}"
     }
 
     private fun decrypt(payload: String): String? {
@@ -76,13 +66,16 @@ class SecureTokenStorage @Inject constructor(
         }
 
         return try {
+            val key = keyStore.getKey(KEY_ALIAS, null) as? SecretKey ?: return null
             val iv = base64Decode(parts[0])
             val cipherBytes = base64Decode(parts[1])
             val cipher = Cipher.getInstance(TRANSFORMATION)
             val spec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
+            cipher.init(Cipher.DECRYPT_MODE, key, spec)
             String(cipher.doFinal(cipherBytes), StandardCharsets.UTF_8)
         } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: ProviderException) {
             null
         } catch (_: IllegalArgumentException) {
             null
@@ -90,7 +83,11 @@ class SecureTokenStorage @Inject constructor(
     }
 
     private fun getOrCreateSecretKey(): SecretKey {
-        val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        val existing = try {
+            keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        } catch (_: UnrecoverableKeyException) {
+            null // Lost for good; without a new key nobody could sign in again.
+        }
         if (existing != null) {
             return existing
         }

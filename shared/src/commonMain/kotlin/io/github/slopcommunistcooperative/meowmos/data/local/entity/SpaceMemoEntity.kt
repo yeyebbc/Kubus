@@ -1,5 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Ignore
@@ -14,6 +15,14 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+object SpaceMemoField {
+    const val VISIBILITY = 1
+    const val PINNED = 2
+    const val ARCHIVED = 4
+    const val LOCATION = 8
+    const val SPACE = 16
+}
 
 @Entity(
     tableName = "space_memos",
@@ -48,7 +57,12 @@ data class SpaceMemoEntity(
     val conflictRemoteVisibility: String? = null,
     val conflictRemotePinned: Boolean? = null,
     val syncError: String? = null,
+    /** [SpaceMemoField] bits the user changed since the last sync; only these may be pushed. */
+    @ColumnInfo(defaultValue = "0")
+    val editedFields: Int = 0,
 ) {
+    fun hasEdited(field: Int): Boolean = editedFields and field != 0
+
     @delegate:Ignore
     val parsedResources: List<Resource> by lazy { decodeSpaceResources(resourcesJson) }
 

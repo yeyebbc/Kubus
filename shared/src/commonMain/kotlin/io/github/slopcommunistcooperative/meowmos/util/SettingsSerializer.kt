@@ -5,8 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioSerializer
 import androidx.datastore.core.okio.OkioStorage
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import io.github.slopcommunistcooperative.meowmos.data.model.Settings
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okio.BufferedSink
 import okio.BufferedSource
@@ -19,6 +19,8 @@ object SettingsSerializer : OkioSerializer<Settings> {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+        // A value this version does not know falls back to its default instead of failing the file.
+        coerceInputValues = true
     }
 
     override suspend fun readFrom(source: BufferedSource): Settings {
@@ -29,10 +31,7 @@ object SettingsSerializer : OkioSerializer<Settings> {
             } else {
                 json.decodeFromString<Settings>(content)
             }
-        } catch (exception: SerializationException) {
-            // Old protobuf format or malformed data: reset settings rather than crashing.
-            defaultValue
-        } catch (exception: IllegalArgumentException) {
+        } catch (exception: IllegalArgumentException) { // includes SerializationException
             throw CorruptionException("Cannot read settings data.", exception)
         }
     }
@@ -45,11 +44,17 @@ object SettingsSerializer : OkioSerializer<Settings> {
     }
 }
 
+/** Unreadable settings are replaced by defaults, after keeping a copy beside them as `*.corrupt`. */
 fun createSettingsDataStore(producePath: () -> Path): DataStore<Settings> =
     DataStoreFactory.create(
         storage = OkioStorage(
             fileSystem = FileSystem.SYSTEM,
             serializer = SettingsSerializer,
             producePath = producePath,
-        )
+        ),
+        corruptionHandler = ReplaceFileCorruptionHandler {
+            val file = producePath()
+            runCatching { FileSystem.SYSTEM.copy(file, file.parent!! / "${file.name}.corrupt") }
+            Settings()
+        },
     )

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,12 +32,14 @@ import androidx.glance.text.TextStyle
 import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.MainActivity
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoEditGesture
+import io.github.slopcommunistcooperative.meowmos.data.model.Settings
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
@@ -52,11 +55,8 @@ class MemoryGlanceWidget : GlanceAppWidget() {
         )
         val memoService = widgetEntryPoint.memoService()
         val settings = context.settingsDataStore.data.first()
-        val openInEditor = settings.usersList
-            .firstOrNull { it.accountKey == settings.currentUser }
-            ?.settings?.editGesture == MemoEditGesture.SINGLE
 
-        provideContent(createContent(AppLanguage.wrap(context), memoService, openInEditor))
+        provideContent(createContent(AppLanguage.wrap(context), memoService, context.settingsDataStore.data, settings))
     }
 
     // Keep composable lambda captures outside the coroutine state machine so Compose
@@ -64,20 +64,30 @@ class MemoryGlanceWidget : GlanceAppWidget() {
     private fun createContent(
         context: Context,
         memoService: MemoService,
-        openInEditor: Boolean
+        settingsFlow: Flow<Settings>,
+        initialSettings: Settings,
     ): @Composable () -> Unit = {
+        // Followed live: turning on app lock or signing out must not leave notes on the home screen.
+        val settings by settingsFlow.collectAsState(initialSettings)
         GlanceTheme {
-            WidgetContent(context, memoService, openInEditor)
+            WidgetContent(context, memoService, settings)
         }
     }
 
     @Composable
-    private fun WidgetContent(context: Context, memoService: MemoService, openInEditor: Boolean) {
+    private fun WidgetContent(context: Context, memoService: MemoService, settings: Settings) {
+        val openInEditor = settings.usersList
+            .firstOrNull { it.accountKey == settings.currentUser }
+            ?.settings?.editGesture == MemoEditGesture.SINGLE
+        val hidden = settings.hidesWidgetNotes
         var memo by remember { mutableStateOf<MemoEntity?>(null) }
         var isLoading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(settings.currentUser, hidden) {
+            memo = null
+            if (hidden) return@LaunchedEffect
+            isLoading = true
             withContext(Dispatchers.IO) {
                 try {
                     memoService.getRepository().listMemos().suspendOnSuccess {
@@ -101,6 +111,17 @@ class MemoryGlanceWidget : GlanceAppWidget() {
                 .padding(12.dp)
         ) {
             when {
+                hidden -> {
+                    Box(
+                        modifier = GlanceModifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = context.getString(R.string.widget_notes_hidden),
+                            style = TextStyle(color = GlanceTheme.colors.onBackground)
+                        )
+                    }
+                }
                 isLoading -> {
                     Box(
                         modifier = GlanceModifier.fillMaxSize(),

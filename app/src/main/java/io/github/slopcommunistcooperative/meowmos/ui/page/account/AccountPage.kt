@@ -37,6 +37,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
+import io.github.slopcommunistcooperative.meowmos.ui.component.SignOutDialog
 import io.github.slopcommunistcooperative.meowmos.data.model.onSuccess
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -77,6 +78,7 @@ fun AccountPage(
     val coroutineScope = rememberCoroutineScope()
     val accounts by userStateViewModel.accounts.collectAsStateWithLifecycle()
     val transferTargets = accounts.filter { it !is Account.Local }
+    var confirmSignOut by remember { mutableStateOf(false) }
     var transferInProgress by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(CreateDocument("application/zip")) { uri ->
         if (uri == null) {
@@ -184,26 +186,33 @@ fun AccountPage(
                             }
                     }
                 },
-                onSignOut = {
-                    coroutineScope.launch {
-                        userStateViewModel.logout(selectedAccountKey)
-                        if (userStateViewModel.currentAccount.first() == null) {
-                            navController.navigate(RouteName.ADD_ACCOUNT) {
-                                popUpTo(navController.graph.id) {
-                                    inclusive = true
-                                }
-                                launchSingleTop = true
-                            }
-                        } else {
-                            navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
-                        }
-                    }
-                }
+                onSignOut = { confirmSignOut = true }
             )
         } else {
             LazyColumn(contentPadding = innerPadding) {}
         }
     }
+
+    if (confirmSignOut) SignOutDialog(
+        accountKey = selectedAccountKey,
+        onConfirm = {
+            confirmSignOut = false
+            coroutineScope.launch {
+                userStateViewModel.logout(selectedAccountKey)
+                if (userStateViewModel.currentAccount.first() == null) {
+                    navController.navigate(RouteName.ADD_ACCOUNT) {
+                        popUpTo(navController.graph.id) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
+                } else {
+                    navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+                }
+            }
+        },
+        onDismiss = { confirmSignOut = false },
+    )
 
     LaunchedEffect(selectedAccountKey) {
         viewModel.loadInstanceProfile()

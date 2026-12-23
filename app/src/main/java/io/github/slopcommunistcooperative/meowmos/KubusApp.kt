@@ -9,6 +9,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dagger.hilt.android.HiltAndroidApp
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockSession
+import io.github.slopcommunistcooperative.meowmos.ui.security.RecentsPrivacy
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import timber.log.Timber
 
@@ -34,6 +35,7 @@ class KubusApp: Application() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             Timber.plant(Timber.DebugTree())
         }
+        RecentsPrivacy.install(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 AppLockSession.markAppForegrounded()

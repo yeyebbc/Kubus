@@ -112,6 +112,9 @@
     <string name="app_locked_subtitle">Використовуйте системну автентифікацію, щоб продовжити.</string>
     <string name="app_lock_unavailable">Системна автентифікація недоступна. Налаштуйте відбиток пальця, розпізнавання обличчя чи пароль пристрою в системних налаштуваннях.</string>
     <string name="app_lock_unavailable_short">Системна автентифікація недоступна на цьому пристрої.</string>
+    <string name="widget_show_notes">Показувати нотатки у віджетах</string>
+    <string name="widget_show_notes_summary">Їх зможе прочитати будь-хто, хто тримає цей пристрій, навіть коли Kubus заблоковано.</string>
+    <string name="widget_notes_hidden">Нотатки приховано, поки ввімкнено блокування додатку.</string>
     <string name="unlock">Розблокувати</string>
     <string name="open_system_security_settings">Відкрити системні налаштування безпеки</string>
     <string name="failed_to_load_image">Не вдалося завантажити зображення</string>
@@ -139,4 +142,11 @@
     <string name="location_unavailable">Не вдалося визначити поточне місцезнаходження. Спробуйте ще раз або введіть координати вручну.</string>
     <string name="location_settings">Налаштування місцезнаходження</string>
     <string name="location_no_map_app">Немає доступного застосунку карт або браузера.</string>
+    <string name="memo_saved_as_copy">Цю нотатку змінено в іншому місці, тому вашу правку збережено як нову нотатку.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%d нотатку не синхронізовано. Після виходу її буде остаточно видалено з цього пристрою.</item>
+        <item quantity="few">%d нотатки не синхронізовано. Після виходу їх буде остаточно видалено з цього пристрою.</item>
+        <item quantity="many">%d нотаток не синхронізовано. Після виходу їх буде остаточно видалено з цього пристрою.</item>
+        <item quantity="other">%d нотатки не синхронізовано. Після виходу їх буде остаточно видалено з цього пристрою.</item>
+    </plurals>
 </resources>

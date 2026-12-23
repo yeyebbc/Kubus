@@ -8,8 +8,10 @@ import java.security.Principal
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
 import javax.net.ssl.TrustManagerFactory
@@ -128,16 +130,20 @@ object MtlsManager {
         evictConnections()
     }
 
+    internal val trustedServers =
+        TrustedServers()
+
     /**
      * Creates the TLS configuration used by OkHttp.
      *
      * Android's normal TrustManager is retained.
-     * Only the client-side KeyManager is replaced so that
-     * Android KeyChain can supply the client certificate.
+     * Only for [trustedServers] is the client-side KeyManager
+     * replaced so that Android KeyChain can supply the client
+     * certificate.
      */
-    fun createSslContext(
+    fun createSocketFactory(
         context: Context
-    ): Pair<SSLContext, X509TrustManager> {
+    ): Pair<SSLSocketFactory, X509TrustManager> {
 
         val appContext =
             context.applicationContext
@@ -164,16 +170,26 @@ object MtlsManager {
                 .filterIsInstance<X509TrustManager>()
                 .single()
 
-        val sslContext =
-            SSLContext.getInstance("TLS")
+        fun socketFactory(
+            keyManagers: Array<KeyManager>?
+        ): SSLSocketFactory {
+            val sslContext =
+                SSLContext.getInstance("TLS")
 
-        sslContext.init(
-            arrayOf(dynamicKeyManager),
-            arrayOf(trustManager),
-            null
-        )
+            sslContext.init(
+                keyManagers,
+                arrayOf(trustManager),
+                null
+            )
 
-        return sslContext to trustManager
+            return sslContext.socketFactory
+        }
+
+        return HostScopedSslSocketFactory(
+            plain = socketFactory(null),
+            withCertificate = socketFactory(arrayOf(checkNotNull(dynamicKeyManager))),
+            isTrusted = trustedServers::contains
+        ) to trustManager
     }
 
     /**
