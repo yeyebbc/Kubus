@@ -281,6 +281,48 @@ class SyncSafetyTest {
         assertTrue(files.contents.isEmpty())
     }
 
+    @Test fun backgroundSyncWithoutUploadsSendsTextAndHoldsMemosWithNewFiles() = scenario {
+        val memo = syncedMemo("base")
+        files.contents["file:///new"] = "new"
+        memos.insertResource(resourceRow("pending", memo.identifier, null, "file:///new"))
+        memos.insertMemo(memo.copy(content = "with file", needsSync = true))
+        unsentMemo("text only")
+        server.edit("m1") { it.copy(content = "from desktop") }
+
+        assertTrue(repo.syncInBackground(uploadAttachments = false) is ApiResult.Success)
+        assertEquals(setOf("from desktop", "text only"), server.contents())
+        assertEquals("with file", memos.rows.getValue(memo.identifier).content)
+        assertTrue(memos.rows.getValue(memo.identifier).needsSync)
+        assertEquals(1, repo.syncStatus.value.unsyncedCount)
+        assertEquals(setOf("pending"), memos.resources.keys)
+
+        // The hold ends with that sync.
+        assertTrue(repo.sync() is ApiResult.Success)
+        assertEquals(setOf("from desktop", "text only", "with file"), server.contents())
+        assertEquals(listOf("new"), server.memos.values.single { it.content == "with file" }.resources.map { it.filename })
+        assertEquals(0, repo.syncStatus.value.unsyncedCount)
+    }
+
+    @Test fun backgroundFailureIsReturnedButNotShown() = scenario {
+        server.offline = true
+        assertTrue(repo.syncInBackground(uploadAttachments = true) is ApiResult.Failure)
+        assertEquals(null, repo.syncStatus.value.errorMessage)
+        assertFalse(repo.syncStatus.value.syncing)
+        assertTrue(repo.sync() is ApiResult.Failure)
+        assertEquals("offline", repo.syncStatus.value.errorMessage)
+    }
+
+    @Test fun statusTellsUploadingFromDownloading() = scenario {
+        val memo = syncedMemo("base")
+        var seen = repo.syncStatus.value
+        server.onUpdate = { seen = repo.syncStatus.value }
+        memos.insertMemo(memo.copy(content = "edited", needsSync = true))
+        assertTrue(repo.sync() is ApiResult.Success)
+        assertTrue(seen.syncing && seen.uploading)
+        assertEquals(1, seen.unsyncedCount)
+        assertFalse(repo.syncStatus.value.syncing || repo.syncStatus.value.uploading)
+    }
+
     // --- fixture
 
     private fun scenario(block: suspend Fixture.() -> Unit) = runBlocking {

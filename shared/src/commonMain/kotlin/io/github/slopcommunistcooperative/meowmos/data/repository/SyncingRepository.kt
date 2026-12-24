@@ -83,6 +83,9 @@ class SyncingRepository(
     }
     private var pendingDetailedSyncError: String? = null
 
+    // Set for one background sync: memos with files still to upload wait. Guarded by operationMutex.
+    private var holdAttachments = false
+
     private class SentMemo(val memo: MemoEntity, val resourceIds: List<String>)
 
     // Pushes whose answer has not arrived, by local identifier. Guarded by operationMutex.
@@ -414,15 +417,25 @@ class SyncingRepository(
         refreshCurrentUserFromRemoteStrict()
     }
 
-    override suspend fun sync(): ApiResult<Unit> {
+    override suspend fun sync(): ApiResult<Unit> = sync(uploadAttachments = true, reportErrors = true)
+
+    /**
+     * Nobody is watching, so a failure is only returned, not shown. Without [uploadAttachments],
+     * memos with files still to upload stay pending as a whole.
+     */
+    suspend fun syncInBackground(uploadAttachments: Boolean): ApiResult<Unit> =
+        sync(uploadAttachments, reportErrors = false)
+
+    private suspend fun sync(uploadAttachments: Boolean, reportErrors: Boolean): ApiResult<Unit> {
         return sessionOperation {
             setSyncing(true)
             pendingDetailedSyncError = null
+            holdAttachments = !uploadAttachments
             try {
                 val result = syncInternal()
                 if (result is ApiResult.Success) {
                     setSyncError(null)
-                } else {
+                } else if (reportErrors) {
                     setSyncError(result.getErrorMessage(strings))
                 }
                 refreshUnsyncedCount()
@@ -431,10 +444,11 @@ class SyncingRepository(
                 throw e
             } catch (e: Throwable) {
                 val failure = ApiResult.Failure.Exception(e)
-                setSyncError(failure.getErrorMessage(strings))
+                if (reportErrors) setSyncError(failure.getErrorMessage(strings))
                 refreshUnsyncedCount()
                 failure
             } finally {
+                holdAttachments = false
                 setSyncing(false)
             }
         }
@@ -477,6 +491,8 @@ class SyncingRepository(
             is ApiResult.Failure -> return result
         }
         val remoteById = remoteMemos.associateBy { remoteMemoId(it) }
+        refreshUnsyncedCount()
+        if (_syncStatus.value.unsyncedCount > 0) setSyncing(true, uploading = true)
 
         var hadErrors = false
         var firstErrorMessage: String? = null
@@ -506,6 +522,8 @@ class SyncingRepository(
                 applyRemoteMemo(remoteMemo)
                 continue
             }
+
+            if (waitsForAttachments(local)) continue
 
             if (local.isDeleted) {
                 if (!local.needsSync) {
@@ -639,6 +657,7 @@ class SyncingRepository(
     ): Boolean {
         pendingDetailedSyncError = null
         var local = memoDao.getMemoById(identifier, accountKey) ?: return true
+        if (waitsForAttachments(local)) return true
 
         val localRemoteId = local.remoteId
         if (localRemoteId != null && !forceCreate && !remoteChecked) {
@@ -786,6 +805,10 @@ class SyncingRepository(
             true
         }
     }
+
+    private suspend fun waitsForAttachments(local: MemoEntity): Boolean =
+        holdAttachments && local.needsSync && !local.isDeleted &&
+            memoDao.getMemoResources(local.identifier, accountKey).any { it.remoteId == null }
 
     private fun ApiResult.Failure.Error.isMissing() =
         statusCode == ApiResult.HTTP_NOT_FOUND || statusCode == ApiResult.HTTP_FORBIDDEN
@@ -1107,7 +1130,7 @@ class SyncingRepository(
     ) {
         operationScope.launch {
             operationMutex.withLock {
-                setSyncing(true)
+                setSyncing(true, uploading = true)
                 try {
                     val success = block()
                     if (success) {
@@ -1139,8 +1162,8 @@ class SyncingRepository(
         _syncStatus.update { it.copy(unsyncedCount = ownCount + spaceCount) }
     }
 
-    private fun setSyncing(syncing: Boolean) {
-        _syncStatus.update { it.copy(syncing = syncing) }
+    private fun setSyncing(syncing: Boolean, uploading: Boolean = false) {
+        _syncStatus.update { it.copy(syncing = syncing, uploading = uploading) }
     }
 
     private fun setSyncError(message: String?) {

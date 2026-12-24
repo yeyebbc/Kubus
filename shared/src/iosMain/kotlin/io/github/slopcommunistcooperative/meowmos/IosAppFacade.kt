@@ -40,7 +40,9 @@ import io.github.slopcommunistcooperative.meowmos.ext.updateUserSettings
 import io.github.slopcommunistcooperative.meowmos.util.MarkdownChecklist
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,12 +53,20 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 data class IosDraftState(val submitted: Boolean, val unavailablePhotos: List<String>)
 
 data class IosSimpleResult(
     val success: Boolean,
     val errorMessage: String? = null,
+)
+
+/** The signed-in server account, and when it last synced completely. */
+data class IosSyncState(
+    val accountKey: String,
+    val lastSyncedAtMillis: Long?,
 )
 
 data class IosLoginCheckResult(
@@ -238,7 +248,56 @@ class IosAppFacade(
         IosSimpleResult(graph.accountService.retryAccountCleanup())
 
     @Throws(Exception::class)
-    suspend fun sync(force: Boolean): IosSimpleResult = graph.memoService.sync(force).syncResult()
+    suspend fun sync(force: Boolean): IosSimpleResult {
+        val repo = graph.memoService.getRepository()
+        val result = graph.memoService.sync(force).syncResult()
+        if (result.success && graph.memoService.getRepository() === repo) recordSync(repo.accountKey)
+        return result
+    }
+
+    private suspend fun recordSync(accountKey: String) {
+        graph.settingsDataStore.updateUserSettings(accountKey) {
+            it.copy(lastSyncedAtMillis = Clock.System.now().toEpochMilliseconds())
+        }
+    }
+
+    /** Null for a local account, which has nothing to sync. */
+    @Throws(Exception::class)
+    suspend fun syncState(): IosSyncState? {
+        val key = graph.accountService.currentAccount.first()?.takeIf { it !is Account.Local }?.accountKey() ?: return null
+        val settings = graph.settingsDataStore.data.first().usersList.firstOrNull { it.accountKey == key }?.settings
+        return IosSyncState(key, settings?.lastSyncedAtMillis)
+    }
+
+    /**
+     * Syncs the account's memos and the Space it opens to. Swift cannot cancel a suspend function, so
+     * this returns a handle; [onFinished] runs exactly once either way. Call it on the main thread.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun startBackgroundSync(uploadAttachments: Boolean, onFinished: (Boolean) -> Unit): KubusFlowHandle {
+        val job = SupervisorJob()
+        CoroutineScope(job + Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
+            val synced = try {
+                backgroundSync(uploadAttachments)
+            } catch (_: CancellationException) {
+                false
+            } catch (e: Throwable) {
+                graph.logger.e("IosAppFacade", "Background sync failed", e)
+                false
+            }
+            onFinished(synced)
+            job.complete()
+        }
+        return KubusFlowHandle(job)
+    }
+
+    private suspend fun backgroundSync(uploadAttachments: Boolean): Boolean {
+        val repo = graph.memoService.getRepository() as? SyncingRepository ?: return false
+        val space = resolveSavedHomeFeedSpace(repo.accountKey, emptyList(), spacesConfirmedFromServer = false)
+        val synced = graph.memoService.syncInBackground(repo, space, uploadAttachments)
+        if (synced) recordSync(repo.accountKey)
+        return synced
+    }
 
     private fun ApiResult<MemoService.SyncMode>.syncResult(): IosSimpleResult =
         if (this is ApiResult.Success && data == MemoService.SyncMode.READ_ONLY) {

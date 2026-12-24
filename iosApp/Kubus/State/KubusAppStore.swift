@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import KubusShared
 
 enum SpaceFeedItem: Identifiable, Hashable {
@@ -95,6 +96,17 @@ final class MemoFeed {
     }
 }
 
+private extension IosSyncState {
+    var lastSynced: Date? {
+        lastSyncedAtMillis.map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+    }
+}
+
+@MainActor
+private final class RunningSync {
+    var handle: KubusFlowHandle?
+}
+
 @MainActor
 @Observable
 final class KubusAppStore {
@@ -163,6 +175,7 @@ final class KubusAppStore {
     }
     var syncStatus: SyncStatus = SyncStatus(
         syncing: false,
+        uploading: false,
         unsyncedCount: 0,
         errorMessage: nil
     )
@@ -185,6 +198,9 @@ final class KubusAppStore {
     private var syncError: String?
     private var spaceError: String?
 
+    private(set) var lastSynced: Date?
+    var syncFailed: Bool { syncError != nil || syncStatus.errorMessage != nil }
+
     var visibleError: String? { errorBanner ?? syncError ?? spaceError }
 
     func dismissError() {
@@ -195,6 +211,11 @@ final class KubusAppStore {
 
     @ObservationIgnored private var observation: KubusFlowHandle?
     @ObservationIgnored private var selectionRevision = 0
+    @ObservationIgnored private let gracePeriod = SyncGracePeriod()
+    // iOS can start the app just to sync. Loading an account then waits until it is opened.
+    @ObservationIgnored private var isForeground = false
+    @ObservationIgnored private var needsAccountRefresh = false
+    @ObservationIgnored private var isBackgroundSyncing = false
 
     init(facade: IosAppFacade? = nil) {
         if facade == nil { StoragePolicy.prepare() }
@@ -286,18 +307,16 @@ final class KubusAppStore {
                     self.spaces = []
                     self.resources = []
                     self.archivedMemos = []
+                    self.lastSynced = nil
                     KubusAttachmentLoader.shared.clearCache()
-                    if self.isRemoteAccount {
-                        Task { try? await self.facade.refreshCurrentUser() }
-                    }
                     let revision = self.selectionRevision
                     Task {
                         guard revision == self.selectionRevision else { return }
                         await self.restoreSavedHomeFeed()
                         if revision == self.selectionRevision { self.isRestoringFeed = false }
-                        if self.currentAccountKey == account?.accountKey() {
-                            await self.refreshAccountData()
-                        }
+                        await self.loadLastSynced()
+                        guard self.currentAccountKey == account?.accountKey() else { return }
+                        if self.isForeground { await self.openAccount() } else { self.needsAccountRefresh = true }
                     }
                 }
             },
@@ -306,8 +325,75 @@ final class KubusAppStore {
             onSyncStatus: { @MainActor [weak self] status in
                 self?.syncStatus = status
                 self?.syncError = status.errorMessage
+                if !status.syncing { self?.gracePeriod.end() }
             }
         )
+    }
+
+    private func loadLastSynced() async {
+        let state = try? await facade.syncState()
+        guard let state, state.accountKey == currentAccountKey else { return }
+        lastSynced = state.lastSynced
+    }
+
+    private func openAccount() async {
+        needsAccountRefresh = false
+        let key = currentAccountKey
+        await refreshAccountData()
+        guard isRemoteAccount, key == currentAccountKey else { return }
+        if await syncMemos(force: false) {
+            await loadResources()
+        } else {
+            // A read-only server still decides what this user may edit.
+            try? await facade.refreshCurrentUser()
+        }
+    }
+
+    func enterForeground() {
+        guard !isForeground else { return }
+        isForeground = true
+        gracePeriod.end()
+        if needsAccountRefresh {
+            Task { await openAccount() }
+        } else if isRemoteAccount && (!syncStatus.syncing || isBackgroundSyncing) {
+            Task { await sync(force: false) }
+        }
+    }
+
+    func enterBackground() {
+        isForeground = false
+        guard isRemoteAccount else { return }
+        if syncStatus.syncing { gracePeriod.begin() }
+        BackgroundSync.schedule()
+    }
+
+    /// Runs when iOS decides to, for about 30 seconds at most. The task is cancelled when time is up.
+    func runBackgroundSync() async {
+        guard let state = try? await facade.syncState() else { return }
+        // Ask for the next run first, in case this one is cut short.
+        BackgroundSync.schedule()
+        let conditions = await BackgroundSync.currentConditions(lastSynced: state.lastSynced)
+        let plan = BackgroundSync.plan(for: conditions)
+        guard plan != .skip, !Task.isCancelled else { return }
+        isBackgroundSyncing = true
+        let synced = await backgroundSync(uploadAttachments: plan == .everything)
+        isBackgroundSyncing = false
+        BackgroundSync.record(success: synced)
+        BackgroundSync.schedule()
+        if synced { await loadLastSynced() }
+    }
+
+    private func backgroundSync(uploadAttachments: Bool) async -> Bool {
+        let running = RunningSync()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                running.handle = facade.startBackgroundSync(uploadAttachments: uploadAttachments) { @MainActor synced in
+                    continuation.resume(returning: synced.boolValue)
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in running.handle?.cancel() }
+        }
     }
 
     func refreshAccountData() async {
@@ -334,15 +420,22 @@ final class KubusAppStore {
     }
 
     func sync(force: Bool = true) async {
+        if await syncMemos(force: force) { await refreshAccountData() }
+    }
+
+    private func syncMemos(force: Bool) async -> Bool {
         let key = currentAccountKey
         do {
             let res = try await facade.sync(force: force)
-            guard key == currentAccountKey else { return }
+            guard key == currentAccountKey else { return false }
             syncError = res.errorMessage
-            guard res.success else { return }
-            await refreshAccountData()
+            guard res.success else { return false }
+            BackgroundSync.record(success: true)
+            await loadLastSynced()
+            return key == currentAccountKey
         } catch {
             if key == currentAccountKey { syncError = error.localizedDescription }
+            return false
         }
     }
 

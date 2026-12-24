@@ -12,7 +12,6 @@
 "PINNED" = "PINNED";
 "LOCAL" = "LOCAL";
 "PENDING" = "PENDING";
-"%lld PENDING" = "%lld PENDING";
 "Edit" = "Edit";
 "Pin" = "Pin";
 "Unpin" = "Unpin";
@@ -272,3 +271,19 @@
 "Couldn’t download the attachment." = "Couldn’t download the attachment.";
 "Couldn’t prepare the file for sharing. Check available storage." = "Couldn’t prepare the file for sharing. Check available storage.";
 "Could not remove attachment." = "Could not remove attachment.";
+
+/* Sync status and background sync */
+"Downloading Notes…" = "Downloading Notes…";
+"Uploading Notes (%lld)…" = "Uploading Notes (%lld)…";
+"Couldn’t Sync" = "Couldn’t Sync";
+"Couldn’t Sync · %lld to Upload" = "Couldn’t Sync · %lld to Upload";
+"%lld to Upload" = "%lld to Upload";
+"Not Synced Yet" = "Not Synced Yet";
+"Updated Just Now" = "Updated Just Now";
+"Updated %@" = "Updated %@";
+"Background Sync" = "Background Sync";
+"Paused in Low Power Mode" = "Paused in Low Power Mode";
+"On" = "On";
+"Off" = "Off";
+"Turn On in Settings" = "Turn On in Settings";
+"iOS decides when to sync. Kubus pauses in Low Data Mode and Low Power Mode, never downloads attachments in the background, and does not upload them over cellular data." = "iOS decides when to sync. Kubus pauses in Low Data Mode and Low Power Mode, never downloads attachments in the background, and does not upload them over cellular data.";

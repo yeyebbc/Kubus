@@ -44,6 +44,17 @@ class MemoService(
         if (canAutoSync()) repo.syncSpace(space).mapSuccess { SyncMode.FULL }
         else repo.probeSync(space).mapSuccess { SyncMode.READ_ONLY }
 
+    /**
+     * For a sync the system runs while the app is not in use. Does nothing unless the server is a
+     * confirmed one: the read-only check would download every memo and keep none.
+     */
+    suspend fun syncInBackground(repo: SyncingRepository, space: MemoSpace?, uploadAttachments: Boolean): Boolean =
+        syncMutex.withLock {
+            if (!canAutoSync() || getRepository() !== repo) return@withLock false
+            repo.syncInBackground(uploadAttachments) is ApiResult.Success &&
+                (space == null || repo.syncSpace(space) is ApiResult.Success)
+        }
+
     suspend fun sync(force: Boolean): ApiResult<SyncMode> {
         return syncMutex.withLock {
             val repo = getRepository()

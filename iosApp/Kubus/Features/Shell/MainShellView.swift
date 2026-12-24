@@ -13,6 +13,7 @@ struct MainShellView: View {
             library
                 .navigationTitle("Kubus")
                 .navigationBarTitleDisplayMode(.inline)
+                .syncSubtitle(store)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {

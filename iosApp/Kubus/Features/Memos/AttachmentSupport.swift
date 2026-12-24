@@ -100,6 +100,10 @@ final class KubusAttachmentLoader {
         if url.isFileURL {
             return try? Data(contentsOf: url)
         }
+        // A background sync can put new memos on a feed nobody is looking at. Their files wait.
+        while UIApplication.shared.applicationState == .background {
+            do { try await Task.sleep(for: .milliseconds(500)) } catch { return nil }
+        }
         var request = URLRequest(url: url)
         if let token = session.token, !token.isEmpty,
            let host = session.host, let hostUrl = URL(string: host),

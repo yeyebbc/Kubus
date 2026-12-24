@@ -48,21 +48,9 @@ struct MemosFeedView: View {
         let feed = items
         ScrollView {
             LazyVStack(alignment: .leading, spacing: KubusSpacing.lg) {
-                if store.effectiveSelectedTag != nil || store.syncStatus.unsyncedCount > 0 {
-                    HStack {
-                        if let tag = store.effectiveSelectedTag {
-                            Button { store.selectedTag = nil } label: {
-                                Label("#\(tag)", systemImage: "xmark.circle.fill")
-                            }
-                        }
-                        Spacer()
-                        if store.syncStatus.unsyncedCount > 0 {
-                            KubusStatusBadge(
-                                text: String(localized: "\(Int(store.syncStatus.unsyncedCount)) PENDING"),
-                                background: KubusColors.neonLime,
-                                foreground: KubusColors.onNeonLime
-                            )
-                        }
+                if let tag = store.effectiveSelectedTag {
+                    Button { store.selectedTag = nil } label: {
+                        Label("#\(tag)", systemImage: "xmark.circle.fill")
                     }
                     .font(.subheadline)
                 }
@@ -105,6 +93,7 @@ struct MemosFeedView: View {
         }
         .navigationTitle(store.selectedSpace?.displayTitle ?? String(localized: "Personal"))
         .navigationBarTitleDisplayMode(.large)
+        .syncSubtitle(store)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if selecting {

@@ -4,13 +4,13 @@ import KubusShared
 enum StoragePolicy {
     private static let directory = URL(fileURLWithPath: IosFileStorage.companion.defaultAppSupportDirectory(), isDirectory: true)
 
-    // SQLite may still have an open transaction when the screen locks.
+    // Background sync opens the database and settings while the device is locked.
     static func prepare() {
         let manager = FileManager.default
         let existing = (try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         for url in [directory] + existing where !url.hasDirectoryPath || url == directory {
             do {
-                try manager.setAttributes([.protectionKey: FileProtectionType.completeUnlessOpen], ofItemAtPath: url.path)
+                try manager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path)
             } catch {
                 NSLog("Kubus could not set file protection (%ld)", (error as NSError).code)
             }

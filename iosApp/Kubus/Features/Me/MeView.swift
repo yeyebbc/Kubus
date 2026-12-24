@@ -3,6 +3,8 @@ import KubusShared
 
 struct MeView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     let store: KubusAppStore
 
     @State private var showingAddAccount: Bool = false
@@ -10,6 +12,8 @@ struct MeView: View {
     @State private var accountToRemove: Account?
     @State private var removalError: String?
     @State private var isRemoving = false
+    @State private var refreshAllowed = true
+    @State private var lowPower = false
 
     var body: some View {
         Form {
@@ -54,6 +58,8 @@ struct MeView: View {
                     }
                 }
             }
+
+            if store.isRemoteAccount { backgroundSyncSection }
 
             Section("Accounts") {
                 ForEach(store.accounts, id: \.self) { account in
@@ -107,6 +113,11 @@ struct MeView: View {
                 LabeledContent("Design", value: "Kubus Color × Liquid Glass")
             }
         }
+        // Both settings can change while Kubus is not in front.
+        .onChange(of: scenePhase, initial: true) {
+            refreshAllowed = UIApplication.shared.backgroundRefreshStatus == .available
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
         .disabled(isRemoving)
         .navigationTitle("Settings")
         .confirmationDialog("Remove account?", isPresented: Binding(
@@ -134,6 +145,27 @@ struct MeView: View {
         }
         .sheet(isPresented: $showingAddAccount) {
             LoginView(store: store, isModal: true)
+        }
+    }
+
+    private var backgroundSyncSection: some View {
+        Section {
+            LabeledContent("Background Sync") {
+                if lowPower {
+                    Text("Paused in Low Power Mode")
+                } else if refreshAllowed {
+                    Text("On")
+                } else {
+                    Text("Off")
+                }
+            }
+            if !refreshAllowed && !lowPower {
+                Button("Turn On in Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            }
+        } footer: {
+            Text("iOS decides when to sync. Kubus pauses in Low Data Mode and Low Power Mode, never downloads attachments in the background, and does not upload them over cellular data.")
         }
     }
 

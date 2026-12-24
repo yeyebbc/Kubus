@@ -14,7 +14,7 @@ Kubus supports Memos 0.21.0, 0.27.0 through 0.31.0, and 26.10 through 26.11.2. N
 
 Kubus for **Android** requires Android 15 (API 35) or later. Download the APK from [Kubus releases](https://github.com/SlopCommunistCooperative/Kubus/releases). Stable releases are also available through the [F-Droid repository](https://slopcommunistcooperative.github.io/Kubus-Android-Release/fdroid/repo/).
 
-The **iOS preview** supports iPhone and iPad on iOS or iPadOS 26.1 and later. The [BariStore preview source](https://github.com/yeyebbc/Kubus/releases/download/ios-journal/apps.json) provides an unsigned IPA. Sign it before installation.
+The **iOS preview** supports iPhone and iPad on iOS or iPadOS 26.1 and later. The [BariStore preview source](https://github.com/yeyebbc/Kubus/releases/download/ios-journal/apps.json) provides an unsigned IPA. Sign it before installation. It syncs in the background when iOS allows it: not in Low Data Mode or Low Power Mode, never downloading attachments, and uploading them only on an unmetered network while the device is unlocked.
 
 ## Android features
 

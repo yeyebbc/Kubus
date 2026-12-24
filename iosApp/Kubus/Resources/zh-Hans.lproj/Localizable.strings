@@ -12,7 +12,6 @@
 "PINNED" = "置顶";
 "LOCAL" = "本地";
 "PENDING" = "待同步";
-"%lld PENDING" = "%lld 条待同步";
 "Edit" = "编辑";
 "Pin" = "置顶";
 "Unpin" = "取消置顶";
@@ -272,3 +271,19 @@
 "Couldn’t download the attachment." = "无法下载附件。";
 "Couldn’t prepare the file for sharing. Check available storage." = "无法准备共享文件，请检查可用存储空间。";
 "Could not remove attachment." = "无法删除附件。";
+
+/* Sync status and background sync */
+"Downloading Notes…" = "正在下载笔记…";
+"Uploading Notes (%lld)…" = "正在上传 %lld 条笔记…";
+"Couldn’t Sync" = "无法同步";
+"Couldn’t Sync · %lld to Upload" = "无法同步 · %lld 条待上传";
+"%lld to Upload" = "%lld 条待上传";
+"Not Synced Yet" = "尚未同步";
+"Updated Just Now" = "刚刚更新";
+"Updated %@" = "%@更新";
+"Background Sync" = "后台同步";
+"Paused in Low Power Mode" = "低电量模式下已暂停";
+"On" = "开启";
+"Off" = "关闭";
+"Turn On in Settings" = "前往系统设置开启";
+"iOS decides when to sync. Kubus pauses in Low Data Mode and Low Power Mode, never downloads attachments in the background, and does not upload them over cellular data." = "同步时机由 iOS 决定。在低数据模式和低电量模式下，Kubus 会暂停后台同步；后台不会下载附件，也不会使用蜂窝数据上传附件。";

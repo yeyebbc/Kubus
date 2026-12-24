@@ -116,6 +116,7 @@ data class UserSettings(
     val lastCommentVisibility: MemoVisibility? = null,
     val cachedMemoSpaces: List<MemoSpace>? = null,
     val lastHomeFeed: HomeFeedSelection? = null,
+    val lastSyncedAtMillis: Long? = null,
 )
 
 fun UserSettings.commentVisibilityFor(parent: MemoVisibility, inSpace: Boolean): MemoVisibility {
