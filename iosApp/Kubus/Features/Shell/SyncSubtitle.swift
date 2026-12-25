@@ -25,6 +25,8 @@ private struct SyncSubtitle: ViewModifier {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .padding(.top, 3)
+                            // Without a full-width frame the bar centers this item.
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .task(id: store.syncStatus.syncing) {
