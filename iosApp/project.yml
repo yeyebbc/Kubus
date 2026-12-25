@@ -2,9 +2,9 @@ name: Kubus
 options:
   bundleIdPrefix: io.github.slopcommunistcooperative
   deploymentTarget:
-    iOS: "26.1"
+    iOS: "27.2"
   # XcodeGen upgrade metadata follows the major.minor of the CircleCI Xcode image.
-  xcodeVersion: "27.1"
+  xcodeVersion: "27.2"
   createIntermediateGroups: true
 
 settings:
@@ -29,7 +29,7 @@ targets:
   Kubus:
     type: application
     platform: iOS
-    deploymentTarget: "26.1"
+    deploymentTarget: "27.2"
     sources:
       - path: Kubus
         excludes: [Info.plist]

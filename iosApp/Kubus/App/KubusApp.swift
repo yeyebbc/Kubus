@@ -6,6 +6,10 @@ struct KubusApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var store = KubusAppStore()
 
+    init() {
+        NavigationBarStyle.apply()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {

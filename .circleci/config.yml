@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   build-ios-ipa:
     macos:
-      xcode: "27.1.0"
+      xcode: "27.2.0"
     environment:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -65,12 +65,14 @@ jobs:
           no_output_timeout: 10m
           command: |
             DEVICE=$(xcrun simctl list devices available -j | python3 -c '
-            import json, sys
+            import json, re, sys
             devices = json.load(sys.stdin)["devices"]
             for runtime in sorted(devices, reverse=True):
-                if ".iOS-" not in runtime: continue
-                version = tuple(map(int, runtime.split(".iOS-")[1].split("-")))
-                if version < (26, 1): continue
+                # Skips runtimes for one device model, such as iOS-27-2-iPhone19-4.
+                match = re.search(r"\.iOS-([0-9-]+)$", runtime)
+                if not match: continue
+                version = tuple(map(int, match[1].split("-")))
+                if version < (27, 2): continue
                 for device in devices[runtime]:
                     if device["name"].startswith("iPhone"):
                         print(device["udid"])

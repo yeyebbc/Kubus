@@ -14,7 +14,7 @@ Kubus supports Memos 0.21.0, 0.27.0 through 0.31.0, and 26.10 through 26.11.2. N
 
 Kubus for **Android** requires Android 15 (API 35) or later. Download the APK from [Kubus releases](https://github.com/SlopCommunistCooperative/Kubus/releases). Stable releases are also available through the [F-Droid repository](https://slopcommunistcooperative.github.io/Kubus-Android-Release/fdroid/repo/).
 
-The **iOS preview** supports iPhone and iPad on iOS or iPadOS 26.1 and later. The [BariStore preview source](https://github.com/yeyebbc/Kubus/releases/download/ios-journal/apps.json) provides an unsigned IPA. Sign it before installation. It syncs in the background when iOS allows it: not in Low Data Mode or Low Power Mode, never downloading attachments, and uploading them only on an unmetered network while the device is unlocked.
+The **iOS preview** supports iPhone and iPad on iOS or iPadOS 27.2 and later. The [BariStore preview source](https://github.com/yeyebbc/Kubus/releases/download/ios-journal/apps.json) provides an unsigned IPA. Sign it before installation. It syncs in the background when iOS allows it: not in Low Data Mode or Low Power Mode, never downloading attachments, and uploading them only on an unmetered network while the device is unlocked.
 
 ## Android features
 
@@ -40,7 +40,7 @@ Android uses Jetpack Compose and iOS uses SwiftUI. Both apps use the Kotlin Mult
 
 Run `bash iosApp/lint.sh` on macOS to check the app and its tests with the same SwiftLint rules as CircleCI. The script uses SwiftLint 0.65.1 or downloads and verifies that release for the current run.
 
-CircleCI selects Xcode 27.1.0 in [its macOS image](.circleci/config.yml). The [XcodeGen project](iosApp/project.yml) tracks the same major and minor version for project and scheme upgrade metadata. The minimum supported iOS and iPadOS version remains 26.1.
+CircleCI selects Xcode 27.2.0 in [its macOS image](.circleci/config.yml). The [XcodeGen project](iosApp/project.yml) tracks the same major and minor version for project and scheme upgrade metadata. The minimum supported iOS and iPadOS version is 27.2.
 
 ### Signing GitHub releases
 

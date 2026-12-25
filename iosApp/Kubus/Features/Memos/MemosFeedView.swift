@@ -93,6 +93,7 @@ struct MemosFeedView: View {
         }
         .navigationTitle(store.selectedSpace?.displayTitle ?? String(localized: "Personal"))
         .navigationBarTitleDisplayMode(.large)
+        .toolbarTitleAlignment(.leading)
         .syncSubtitle(store)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
