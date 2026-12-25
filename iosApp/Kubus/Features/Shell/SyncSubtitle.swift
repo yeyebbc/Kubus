@@ -17,6 +17,16 @@ private struct SyncSubtitle: ViewModifier {
         if store.isRemoteAccount {
             content
                 .navigationSubtitle(text)
+                .toolbar {
+                    // The default large subtitle is smaller and tighter than the one in Mail.
+                    ToolbarItem(placement: .largeSubtitle) {
+                        Text(text)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .padding(.top, 3)
+                    }
+                }
                 .task(id: store.syncStatus.syncing) {
                     // Saving one memo takes a moment; only a longer sync is worth reading about.
                     if store.syncStatus.syncing {
