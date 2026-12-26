@@ -89,7 +89,7 @@ struct LoginView: View {
                     .disabled(isSubmitting)
                 }
             }
-            .navigationTitle(isModal ? "Add Account" : "Kubus")
+            .page(isModal ? "Add Account" : "Kubus", isModal ? .inline : .large)
             .toolbar {
                 if isModal {
                     ToolbarItem(placement: .cancellationAction) {

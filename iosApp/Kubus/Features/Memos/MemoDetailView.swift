@@ -164,9 +164,7 @@ struct MemoDetailView: View {
             }
             .padding(KubusSpacing.lg)
         }
-        .background(KubusColors.canvas(for: colorScheme))
-        .navigationTitle("Memo")
-        .navigationBarTitleDisplayMode(.inline)
+        .page("Memo", .inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -178,7 +176,7 @@ struct MemoDetailView: View {
                 Menu {
                     MemoMenuItems(store: store, item: item, state: $menu, showsEdit: false) { dismiss() }
                 } label: {
-                    Label("More", systemImage: "ellipsis.circle")
+                    Label("More", systemImage: "ellipsis")
                 }
             }
         }

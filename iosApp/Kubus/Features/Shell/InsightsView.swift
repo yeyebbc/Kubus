@@ -106,8 +106,7 @@ struct InsightsView: View {
             }
         }
         .navigationDestination(item: $openedMemo) { MemoDetailView(store: store, original: $0) }
-        .navigationTitle("Insights")
-        .navigationBarTitleDisplayMode(.large)
+        .page("Insights", .large)
     }
 
     private func calendarGrid(_ stats: ActivityStats) -> some View {

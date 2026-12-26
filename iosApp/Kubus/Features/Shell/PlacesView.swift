@@ -111,8 +111,7 @@ struct PlacesView: View {
                 }
             }
         }
-        .navigationTitle("Places")
-        .navigationBarTitleDisplayMode(.inline)
+        .page("Places", .inline)
     }
 
     private func tray(_ places: [LocatedMemo]) -> some View {

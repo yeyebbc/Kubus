@@ -119,7 +119,7 @@ struct MeView: View {
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
         .disabled(isRemoving)
-        .navigationTitle("Settings")
+        .page("Settings", .large)
         .confirmationDialog("Remove account?", isPresented: Binding(
             get: { accountToRemove != nil },
             set: { if !$0 { accountToRemove = nil } }

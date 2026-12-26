@@ -86,14 +86,11 @@ struct MemosFeedView: View {
             .padding(.horizontal, KubusSpacing.lg)
             .padding(.bottom, 96)
         }
-        .background(KubusColors.canvas(for: colorScheme))
         .refreshable { await store.sync() }
         .task(id: ObjectIdentifier(store.feed)) {
             await store.feed.loadTags(using: store.library.search, space: store.selectedSpace?.name ?? "")
         }
-        .navigationTitle(store.selectedSpace?.displayTitle ?? String(localized: "Personal"))
-        .navigationBarTitleDisplayMode(.large)
-        .toolbarTitleAlignment(.leading)
+        .page(Text(store.selectedSpace?.displayTitle ?? String(localized: "Personal")), .large)
         .syncSubtitle(store)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

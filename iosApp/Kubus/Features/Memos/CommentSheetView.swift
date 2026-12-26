@@ -59,9 +59,7 @@ struct CommentSheetView: View {
                 Spacer()
             }
             .padding(.top, KubusSpacing.md)
-            .background(KubusColors.canvas(for: colorScheme))
-            .navigationTitle("Reply")
-            .navigationBarTitleDisplayMode(.inline)
+            .page("Reply", .inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

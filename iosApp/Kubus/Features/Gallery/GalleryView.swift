@@ -2,7 +2,6 @@ import SwiftUI
 import KubusShared
 
 struct GalleryView: View {
-    @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
 
     @State private var selectedAttachment: KubusAttachmentItem? = nil
@@ -51,8 +50,7 @@ struct GalleryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(KubusColors.canvas(for: colorScheme))
-        .navigationTitle("Gallery")
+        .page("Gallery", .large)
         .refreshable {
             await store.loadResources()
         }

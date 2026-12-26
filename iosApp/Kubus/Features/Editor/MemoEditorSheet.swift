@@ -204,9 +204,7 @@ struct MemoEditorSheet: View {
                 if let unreadableDraft { draftRecovery(unreadableDraft) }
             }
             .padding(.top, KubusSpacing.md)
-            .background(KubusColors.canvas(for: colorScheme))
-            .navigationTitle(editingMemo == nil ? "New Memo" : "Edit Memo")
-            .navigationBarTitleDisplayMode(.inline)
+            .page(editingMemo == nil ? "New Memo" : "Edit Memo", .inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { handleClose() }

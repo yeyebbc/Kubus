@@ -39,7 +39,6 @@ struct SpaceConflictResolverView: View {
                 }
                 .padding(KubusSpacing.lg)
             }
-            .background(KubusColors.canvas(for: colorScheme))
             .onAppear {
                 guard mergeResult == nil else { return }
                 mergeResult = store.facade.mergeSpaceConflict(
@@ -48,8 +47,7 @@ struct SpaceConflictResolverView: View {
                     remote: entity.conflictRemoteContent ?? entity.content
                 )
             }
-            .navigationTitle("Resolve Conflict")
-            .navigationBarTitleDisplayMode(.inline)
+            .page("Resolve Conflict", .inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

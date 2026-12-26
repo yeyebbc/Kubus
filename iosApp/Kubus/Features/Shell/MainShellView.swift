@@ -11,8 +11,7 @@ struct MainShellView: View {
     var body: some View {
         NavigationStack(path: $path) {
             library
-                .navigationTitle("Kubus")
-                .navigationBarTitleDisplayMode(.inline)
+                .page("Kubus", .large)
                 .syncSubtitle(store)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -120,8 +119,6 @@ struct MainShellView: View {
             }
         }
         .listSectionSpacing(16)
-        .scrollContentBackground(.hidden)
-        .background(KubusColors.canvas(for: scheme))
         .refreshable { await store.sync() }
     }
 
